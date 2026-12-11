@@ -207,18 +207,18 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-36">
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#0f0f0f] text-[#f8f8f8] pb-36">
+      <header className="sticky top-0 z-30 border-b border-[#262626] bg-[#0f0f0f]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lime-400 text-slate-950 font-black">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
               <Dumbbell className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
-                {plan.title} · <span className="text-lime-400">{plan.goal}</span>
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#f8f8f8]">
+                {plan.title} · <span className="text-[#5dd62c]">{plan.goal}</span>
               </h1>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#9e9e9e]">
                 {plan.instructor} · {plan.date} · Recupero 60&quot; / 120&quot;
               </p>
             </div>
@@ -229,14 +229,14 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowSheetModal(true)}
-                className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 transition"
+                className="rounded-xl border border-[#337418] bg-[#337418]/25 px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
               >
                 Foto
               </button>
             )}
 
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-bold text-white hover:border-lime-400 transition">
-              <ImageIcon className="h-4 w-4 text-lime-400" />
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition">
+              <ImageIcon className="h-4 w-4 text-[#5dd62c]" />
               <span className="hidden sm:inline">Scheda</span>
               <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
             </label>
@@ -244,10 +244,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowInstallModal(true)}
-              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400 transition"
+              className="flex items-center gap-1 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
               title="Installa su telefono"
             >
-              <Smartphone className="h-4 w-4" />
+              <Smartphone className="h-4 w-4 text-[#5dd62c]" />
               <span className="hidden sm:inline">App</span>
             </button>
           </div>
@@ -263,8 +263,8 @@ export function App() {
                 onClick={() => setActiveDayId(day.id)}
                 className={`shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
                   active
-                    ? 'bg-lime-400 text-slate-950 shadow-md shadow-lime-400/15'
-                    : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    ? 'bg-[#5dd62c] text-[#0f0f0f] shadow-md shadow-[#5dd62c]/20'
+                    : 'border border-[#2b2b2b] bg-[#202020] text-[#cfcfcf] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
                 }`}
               >
                 {day.label}
@@ -277,9 +277,9 @@ export function App() {
       <main className="mx-auto max-w-4xl px-4 pt-4 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-white">{activeDay.label}</h2>
+            <h2 className="text-lg font-bold text-[#f8f8f8]">{activeDay.label}</h2>
             {activeDay.subtitle && (
-              <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5dd62c]">
                 {activeDay.subtitle}
               </p>
             )}
@@ -288,9 +288,9 @@ export function App() {
           <button
             type="button"
             onClick={handleResetSession}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400/50 hover:text-amber-300 transition"
+            className="flex items-center gap-1.5 rounded-xl border border-[#2e2e2e] bg-[#202020] px-3 py-2 text-xs font-semibold text-[#d4d4d4] hover:border-[#5dd62c]/60 hover:text-[#f8f8f8] transition"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5 text-[#5dd62c]" />
             <span>Nuova Sessione</span>
           </button>
         </div>
@@ -312,9 +312,9 @@ export function App() {
 
         <form
           onSubmit={handleAddExercise}
-          className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-3"
+          className="mt-6 rounded-2xl border border-[#2d2d2d] bg-[#202020] p-4 space-y-3"
         >
-          <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+          <span className="block text-xs font-bold uppercase tracking-wider text-[#dcdcdc]">
             Aggiungi esercizio a {activeDay.label}
           </span>
 
@@ -324,7 +324,7 @@ export function App() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Nome esercizio (es. Chest press, Plank...)"
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-lime-400 focus:outline-none"
+            className="w-full rounded-xl border border-[#323232] bg-[#0f0f0f] px-3.5 py-2.5 text-sm text-[#f8f8f8] placeholder:text-[#767676] focus:border-[#5dd62c] focus:outline-none"
           />
           <datalist id="exercise-suggestions">
             {EXERCISE_SUGGESTIONS.map((item) => (
@@ -336,7 +336,7 @@ export function App() {
             <select
               value={newKind}
               onChange={(e) => setNewKind(e.target.value as ExerciseKind)}
-              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-lime-400 focus:outline-none"
+              className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
             >
               <option value="strength">Forza (kg)</option>
               <option value="timed_hold">Tenuta (sec)</option>
@@ -352,7 +352,7 @@ export function App() {
                 value={newSets}
                 onChange={(e) => setNewSets(Math.max(1, parseInt(e.target.value, 10) || 3))}
                 placeholder="Serie"
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+                className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
               />
             )}
 
@@ -362,7 +362,7 @@ export function App() {
                 value={newReps}
                 onChange={(e) => setNewReps(e.target.value)}
                 placeholder="Rip (es. 10 o max)"
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+                className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
               />
             )}
 
@@ -374,14 +374,14 @@ export function App() {
                 value={newDuration}
                 onChange={(e) => setNewDuration(Math.max(5, parseInt(e.target.value, 10) || 60))}
                 placeholder="Secondi"
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+                className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
               />
             )}
 
             <select
               value={newRest}
               onChange={(e) => setNewRest(parseInt(e.target.value, 10))}
-              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-lime-400 focus:outline-none"
+              className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
             >
               <option value={60}>Recupero 60&quot;</option>
               <option value={120}>Recupero 120&quot;</option>
@@ -391,7 +391,7 @@ export function App() {
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-lime-400 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-lime-300 active:scale-[0.99] transition"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#5dd62c] py-2.5 text-sm font-extrabold text-[#0f0f0f] hover:brightness-105 active:scale-[0.99] transition"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Aggiungi Esercizio</span>
@@ -401,15 +401,15 @@ export function App() {
 
       {showSheetModal && sheetPreviewUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl border border-slate-700 bg-slate-900 p-3">
+          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl border border-[#333333] bg-[#202020] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#dcdcdc]">
                 Foto Scheda di Riferimento
               </span>
               <button
                 type="button"
                 onClick={() => setShowSheetModal(false)}
-                className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+                className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#b8b8b8] hover:text-[#f8f8f8]"
               >
                 <X className="h-4 w-4" />
               </button>

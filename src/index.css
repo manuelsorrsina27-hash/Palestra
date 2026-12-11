@@ -1,9 +1,23 @@
 ﻿@import "tailwindcss";
 
+@theme {
+  --color-obsidian: #0f0f0f;
+  --color-graphite: #202020;
+  --color-volt: #5dd62c;
+  --color-moss: #337418;
+  --color-chalk: #f8f8f8;
+}
+
 @layer base {
+  html,
   body {
-    background-color: #020617;
-    color: #f8fafc;
+    background-color: #0f0f0f;
+    color: #f8f8f8;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    opacity: 0.6;
   }
 }

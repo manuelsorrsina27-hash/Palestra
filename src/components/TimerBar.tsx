@@ -70,10 +70,10 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
   const pct = mode === 'countdown' && targetSec > 0 ? Math.min(100, (remainingSec / targetSec) * 100) : 0;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 backdrop-blur-md shadow-2xl">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2e2e2e] bg-[#202020]/95 backdrop-blur-md shadow-2xl">
       {mode === 'countdown' && (
-        <div className="h-1 w-full bg-slate-900">
-          <div className="h-full bg-lime-400 transition-all duration-500" style={{ width: `${pct}%` }} />
+        <div className="h-1 w-full bg-[#0f0f0f]">
+          <div className="h-full bg-[#5dd62c] transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
       )}
 
@@ -86,19 +86,19 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
                 setRunning(false);
                 setMode((m) => (m === 'countdown' ? 'stopwatch' : 'countdown'));
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-500/50 transition"
+              className="flex items-center gap-1.5 rounded-xl border border-[#337418] bg-[#0f0f0f] px-3 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
             >
               {mode === 'countdown' ? (
-                <Timer className="h-4 w-4 text-lime-400" />
+                <Timer className="h-4 w-4 text-[#5dd62c]" />
               ) : (
-                <Watch className="h-4 w-4 text-cyan-400" />
+                <Watch className="h-4 w-4 text-[#5dd62c]" />
               )}
               <span>{mode === 'countdown' ? 'RECUPERO' : 'CRONO'}</span>
             </button>
 
             <span
               className={`font-mono text-2xl sm:text-3xl font-bold tracking-tight ${
-                mode === 'countdown' && remainingSec === 0 ? 'text-amber-400 animate-pulse' : 'text-white'
+                mode === 'countdown' && remainingSec === 0 ? 'text-[#5dd62c] animate-pulse' : 'text-[#f8f8f8]'
               }`}
             >
               {displayTime}
@@ -109,7 +109,7 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
             <button
               type="button"
               onClick={() => adjust(-15)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
               aria-label="-15 secondi"
             >
               <Minus className="h-4 w-4" />
@@ -119,7 +119,9 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
               type="button"
               onClick={() => setRunning((r) => !r)}
               className={`flex h-10 px-4 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold active:scale-95 transition ${
-                running ? 'bg-amber-400 text-slate-950' : 'bg-lime-400 text-slate-950 hover:bg-lime-300'
+                running
+                  ? 'bg-[#337418] text-[#f8f8f8] border border-[#5dd62c]'
+                  : 'bg-[#5dd62c] text-[#0f0f0f] hover:brightness-105'
               }`}
             >
               {running ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
@@ -129,7 +131,7 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
             <button
               type="button"
               onClick={() => adjust(15)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
               aria-label="+15 secondi"
             >
               <Plus className="h-4 w-4" />
@@ -138,7 +140,7 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
             <button
               type="button"
               onClick={reset}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 active:scale-95 transition"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#b8b8b8] hover:text-[#f8f8f8] active:scale-95 transition"
               aria-label="Reset"
             >
               <RotateCcw className="h-4 w-4" />
@@ -147,10 +149,10 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#d4d4d4] hover:border-[#5dd62c]/50 transition"
               aria-label="Audio"
             >
-              {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-lime-400" />}
+              {muted ? <VolumeX className="h-4 w-4 text-[#8a8a8a]" /> : <Volume2 className="h-4 w-4 text-[#5dd62c]" />}
             </button>
           </div>
         </div>
@@ -169,8 +171,8 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
               onClick={() => selectPreset(p.sec)}
               className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 mode === 'countdown' && targetSec === p.sec
-                  ? 'border border-cyan-400/50 bg-cyan-500/20 text-cyan-300'
-                  : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  ? 'border border-[#5dd62c] bg-[#337418]/45 text-[#f8f8f8]'
+                  : 'border border-[#2b2b2b] bg-[#0f0f0f] text-[#a5a5a5] hover:text-[#f8f8f8]'
               }`}
             >
               {p.label}

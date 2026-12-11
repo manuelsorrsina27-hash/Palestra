@@ -25,33 +25,33 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   const weight = exercise.weightKg ?? 0;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 shadow-md transition hover:border-slate-700">
+    <div className="rounded-2xl border border-[#2f2f2f] bg-[#202020] p-4 shadow-lg transition hover:border-[#5dd62c]/50">
       <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {exercise.kind === 'strength' && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-lime-400/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-lime-300">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#5dd62c]/30 bg-[#337418]/35 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#5dd62c]">
                 <Dumbbell className="h-3 w-3" /> Forza
               </span>
             )}
             {exercise.kind === 'timed_hold' && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                <Clock className="h-3 w-3" /> Tenuta
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#5dd62c]/25 bg-[#337418]/30 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#f8f8f8]">
+                <Clock className="h-3 w-3 text-[#5dd62c]" /> Tenuta
               </span>
             )}
             {exercise.kind === 'cardio' && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-cyan-400/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                <Flame className="h-3 w-3" /> Cardio
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#5dd62c]/25 bg-[#337418]/30 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#f8f8f8]">
+                <Flame className="h-3 w-3 text-[#5dd62c]" /> Cardio
               </span>
             )}
             {exercise.kind === 'mobility' && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-violet-400/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-violet-300">
-                <Sparkles className="h-3 w-3" /> Mobilità
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#337418] bg-[#337418]/25 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#f8f8f8]">
+                <Sparkles className="h-3 w-3 text-[#5dd62c]" /> Mobilità
               </span>
             )}
 
             {(exercise.sets || exercise.reps || exercise.durationSeconds) && (
-              <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
+              <span className="rounded-md border border-[#323232] bg-[#0f0f0f] px-2 py-0.5 text-xs font-semibold text-[#f8f8f8]">
                 {exercise.sets ? `${exercise.sets}x` : ''}
                 {exercise.reps ?? (exercise.durationSeconds ? `${exercise.durationSeconds}"` : '')}
               </span>
@@ -66,8 +66,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                     onClick={() => onChangeRest(exercise.id, sec)}
                     className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
                       exercise.restSeconds === sec
-                        ? 'bg-cyan-400 text-slate-950'
-                        : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#5dd62c] text-[#0f0f0f]'
+                        : 'border border-[#303030] bg-[#0f0f0f] text-[#b8b8b8] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
                     }`}
                   >
                     Rec {sec}&quot;
@@ -77,14 +77,16 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             )}
           </div>
 
-          <h3 className="text-base sm:text-lg font-bold text-white leading-snug">{exercise.name}</h3>
-          {exercise.note && <p className="text-xs text-slate-400">{exercise.note}</p>}
+          <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#f8f8f8] leading-snug">
+            {exercise.name}
+          </h3>
+          {exercise.note && <p className="text-xs text-[#b5b5b5]">{exercise.note}</p>}
         </div>
 
         <button
           type="button"
           onClick={() => onDelete(exercise.id)}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
+          className="rounded-lg p-1.5 text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8] transition"
           aria-label="Elimina esercizio"
         >
           <Trash2 className="h-4 w-4" />
@@ -92,13 +94,13 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       </div>
 
       {exercise.kind === 'strength' && (
-        <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-3 py-2.5">
+        <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2.5">
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
               Carico (kg)
             </span>
             {typeof exercise.lastWeightKg === 'number' && exercise.lastWeightKg > 0 && (
-              <span className="text-[11px] font-medium text-cyan-400">
+              <span className="text-[11px] font-semibold text-[#5dd62c]">
                 Ultimo: {exercise.lastWeightKg} kg
               </span>
             )}
@@ -108,7 +110,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             <button
               type="button"
               onClick={() => onChangeWeight(exercise.id, Math.max(0, weight - 2.5))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -119,12 +121,12 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               value={weight || ''}
               placeholder="0"
               onChange={(e) => onChangeWeight(exercise.id, Math.max(0, parseFloat(e.target.value) || 0))}
-              className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-center font-mono text-base font-bold text-lime-300 focus:border-lime-400 focus:outline-none"
+              className="w-20 rounded-lg border border-[#343434] bg-[#202020] px-2 py-1.5 text-center font-mono text-base font-bold text-[#5dd62c] placeholder:text-[#666666] focus:border-[#5dd62c] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => onChangeWeight(exercise.id, weight + 2.5)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -137,9 +139,9 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           <button
             type="button"
             onClick={() => onStartTimer(exercise.durationSeconds!)}
-            className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25 transition"
+            className="flex items-center gap-2 rounded-xl border border-[#337418] bg-[#337418]/30 px-3.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] hover:bg-[#337418]/45 transition"
           >
-            <Clock className="h-4 w-4" />
+            <Clock className="h-4 w-4 text-[#5dd62c]" />
             <span>Avvia {formatSeconds(exercise.durationSeconds)}</span>
           </button>
 
@@ -149,8 +151,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               onClick={() => onToggleDone(exercise.id)}
               className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                 exercise.completed
-                  ? 'bg-lime-400 text-slate-950'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  ? 'bg-[#5dd62c] text-[#0f0f0f]'
+                  : 'border border-[#2f2f2f] bg-[#0f0f0f] text-[#d4d4d4] hover:border-[#5dd62c]/50'
               }`}
             >
               <Check className="h-4 w-4" />
@@ -167,8 +169,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             onClick={() => onToggleDone(exercise.id)}
             className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
               exercise.completed
-                ? 'bg-lime-400 text-slate-950'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                ? 'bg-[#5dd62c] text-[#0f0f0f]'
+                : 'border border-[#2f2f2f] bg-[#0f0f0f] text-[#d4d4d4] hover:border-[#5dd62c]/50'
             }`}
           >
             <Check className="h-4 w-4" />
@@ -186,8 +188,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               onClick={() => onToggleSet(exercise.id, idx)}
               className={`flex h-10 min-w-[54px] items-center justify-center gap-1 rounded-xl px-3 text-xs font-bold transition active:scale-95 ${
                 done
-                  ? 'bg-lime-400 text-slate-950 shadow-sm shadow-lime-400/20'
-                  : 'border border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
+                  ? 'bg-[#5dd62c] text-[#0f0f0f] shadow-sm shadow-[#5dd62c]/25'
+                  : 'border border-[#323232] bg-[#0f0f0f] text-[#d4d4d4] hover:border-[#5dd62c]/50'
               }`}
             >
               {done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
