@@ -29,9 +29,9 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   const speed = exercise.speedKmh ?? 0;
 
   return (
-    <div className="rounded-2xl border border-[#2f2f2f] bg-[#202020] p-4 shadow-lg transition hover:border-[#5dd62c]/50">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-[#2f2f2f] bg-[#202020] p-4 shadow-lg transition hover:border-[#5dd62c]/50">
       <div className="flex items-start justify-between gap-2">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {exercise.kind === 'strength' && (
               <span className="inline-flex items-center gap-1 rounded-md border border-[#5dd62c]/30 bg-[#337418]/35 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#5dd62c]">
@@ -90,7 +90,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         <button
           type="button"
           onClick={() => onDelete(exercise.id)}
-          className="rounded-lg p-1.5 text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8] transition"
+          className="shrink-0 rounded-lg p-1.5 text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8] transition"
           aria-label="Elimina esercizio"
         >
           <Trash2 className="h-4 w-4" />
@@ -99,7 +99,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
 
       {exercise.kind === 'strength' && (
         <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2.5">
-          <div>
+          <div className="min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
               Carico (kg)
             </span>
@@ -110,7 +110,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => onChangeWeight(exercise.id, Math.max(0, weight - 2.5))}
@@ -139,9 +139,9 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       )}
 
       {exercise.kind === 'cardio' && (
-        <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="mt-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2">
-            <div>
+            <div className="min-w-0">
               <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
                 Pendenza (%)
               </span>
@@ -152,7 +152,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
@@ -201,7 +201,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2">
-            <div>
+            <div className="min-w-0">
               <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
                 Velocità (km/h)
               </span>
@@ -212,7 +212,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
@@ -263,7 +263,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       )}
 
       {(exercise.kind === 'cardio' || exercise.kind === 'timed_hold') && exercise.durationSeconds && (
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onStartTimer(exercise.durationSeconds!)}
