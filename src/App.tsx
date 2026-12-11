@@ -46,6 +46,16 @@ const EXERCISE_SUGGESTIONS = [
   'Camminata',
 ];
 
+function isRunningStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    Boolean(nav.standalone)
+  );
+}
+
 function loadInitialPlans(): WorkoutPlan[] {
   try {
     const savedPlans = localStorage.getItem(PLANS_STORAGE_KEY);
@@ -69,6 +79,8 @@ export function App() {
       return 0;
     }
   });
+
+  const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(isRunningStandalone);
 
   const hasPlans = plans.length > 0;
   const safePlanIndex = hasPlans ? Math.min(activePlanIndex, plans.length - 1) : 0;
@@ -96,6 +108,22 @@ export function App() {
   const [newDuration, setNewDuration] = useState(600);
 
   useEffect(() => {
+    const syncStandalone = () => setIsStandaloneApp(isRunningStandalone());
+    syncStandalone();
+
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    const onAppInstalled = () => setIsStandaloneApp(true);
+
+    mediaQuery.addEventListener('change', syncStandalone);
+    window.addEventListener('appinstalled', onAppInstalled);
+
+    return () => {
+      mediaQuery.removeEventListener('change', syncStandalone);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(PLANS_STORAGE_KEY, JSON.stringify(plans));
       localStorage.setItem(ACTIVE_PLAN_STORAGE_KEY, String(safePlanIndex));
@@ -118,6 +146,11 @@ export function App() {
     setZoom(1);
     setPan({ x: 0, y: 0 });
     setIsDragging(false);
+  };
+
+  const handleCloseSheetModal = () => {
+    resetViewerTransform();
+    setShowSheetModal(false);
   };
 
   const activeDay = plan ? plan.days.find((d) => d.id === activeDayId) ?? plan.days[0] : null;
@@ -338,8 +371,7 @@ export function App() {
       delete next.sheetImage;
       return next;
     });
-    resetViewerTransform();
-    setShowSheetModal(false);
+    handleCloseSheetModal();
   };
 
   const handleZoomStep = (delta: number) => {
@@ -442,15 +474,17 @@ export function App() {
               </label>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowInstallModal(true)}
-              className="flex items-center gap-1 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
-              title="Installa su telefono"
-            >
-              <Smartphone className="h-4 w-4 text-[#5dd62c]" />
-              <span className="hidden md:inline">App</span>
-            </button>
+            {!isStandaloneApp && (
+              <button
+                type="button"
+                onClick={() => setShowInstallModal(true)}
+                className="flex items-center gap-1 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
+                title="Installa su telefono"
+              >
+                <Smartphone className="h-4 w-4 text-[#5dd62c]" />
+                <span className="hidden md:inline">App</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -713,10 +747,7 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    resetViewerTransform();
-                    setShowSheetModal(false);
-                  }}
+                  onClick={handleCloseSheetModal}
                   className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#b8b8b8] hover:text-[#f8f8f8]"
                   aria-label="Chiudi anteprima"
                 >
