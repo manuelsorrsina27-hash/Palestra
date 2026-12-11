@@ -1,0 +1,429 @@
+﻿import React, { useEffect, useState } from 'react';
+import { Plus, RotateCcw, Image as ImageIcon, Smartphone, X, Dumbbell } from 'lucide-react';
+import { DEFAULT_WORKOUT_PLAN } from './data/defaultWorkout';
+import type { ExerciseKind, WorkoutPlan } from './types/workout';
+import { ExerciseCard } from './components/ExerciseCard';
+import { TimerBar } from './components/TimerBar';
+import { InstallGuideModal } from './components/InstallGuideModal';
+
+const STORAGE_KEY = 'palestra_tracker_v1';
+
+const EXERCISE_SUGGESTIONS = [
+  'Chest press',
+  'Panca piana',
+  'Pec deck',
+  'Lat machine al petto',
+  'Pulley',
+  'Trazioni sdraiato',
+  'Leg press orizz.',
+  'Leg extension',
+  'Leg curl sitting',
+  'Shoulder press',
+  'Alzate laterali',
+  'Curl alternato',
+  'Curl bilancere',
+  'Push down',
+  'French mono 90°',
+  'Plank sui gomiti',
+  'Plank sulla braccia',
+  'Crunch a terra',
+  'Bike o altro',
+  'Camminata',
+];
+
+export function App() {
+  const [plan, setPlan] = useState<WorkoutPlan>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as WorkoutPlan) : DEFAULT_WORKOUT_PLAN;
+    } catch {
+      return DEFAULT_WORKOUT_PLAN;
+    }
+  });
+
+  const [activeDayId, setActiveDayId] = useState<string>(plan.days[0]?.id ?? 'giorno-1');
+  const [timerPreset, setTimerPreset] = useState<number | null>(null);
+  const [timerTrigger, setTimerTrigger] = useState<number>(0);
+
+  const [sheetPreviewUrl, setSheetPreviewUrl] = useState<string | null>(null);
+  const [showSheetModal, setShowSheetModal] = useState<boolean>(false);
+  const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+
+  const [newName, setNewName] = useState('');
+  const [newKind, setNewKind] = useState<ExerciseKind>('strength');
+  const [newSets, setNewSets] = useState(3);
+  const [newReps, setNewReps] = useState('12');
+  const [newRest, setNewRest] = useState(60);
+  const [newDuration, setNewDuration] = useState(600);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
+    } catch {
+      // Ignora limiti storage
+    }
+  }, [plan]);
+
+  const activeDay = plan.days.find((d) => d.id === activeDayId) ?? plan.days[0];
+
+  const triggerRest = (sec: number) => {
+    setTimerPreset(sec);
+    setTimerTrigger((k) => k + 1);
+  };
+
+  const handleToggleSet = (exerciseId: string, setIndex: number) => {
+    let restToStart: number | null = null;
+
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) => {
+            if (ex.id !== exerciseId) return ex;
+            const nextSets = [...ex.completedSets];
+            const nowDone = !nextSets[setIndex];
+            nextSets[setIndex] = nowDone;
+            if (nowDone) restToStart = ex.restSeconds || 60;
+            return { ...ex, completedSets: nextSets };
+          }),
+        };
+      }),
+    }));
+
+    if (restToStart) triggerRest(restToStart);
+  };
+
+  const handleToggleDone = (exerciseId: string) => {
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) =>
+            ex.id === exerciseId ? { ...ex, completed: !ex.completed } : ex
+          ),
+        };
+      }),
+    }));
+  };
+
+  const handleChangeWeight = (exerciseId: string, weight: number) => {
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) =>
+            ex.id === exerciseId ? { ...ex, weightKg: weight } : ex
+          ),
+        };
+      }),
+    }));
+  };
+
+  const handleChangeRest = (exerciseId: string, rest: number) => {
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) =>
+            ex.id === exerciseId ? { ...ex, restSeconds: rest } : ex
+          ),
+        };
+      }),
+    }));
+  };
+
+  const handleDelete = (exerciseId: string) => {
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) =>
+        day.id === activeDay.id
+          ? { ...day, exercises: day.exercises.filter((ex) => ex.id !== exerciseId) }
+          : day
+      ),
+    }));
+  };
+
+  const handleResetSession = () => {
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) => ({
+            ...ex,
+            lastWeightKg: ex.weightKg && ex.weightKg > 0 ? ex.weightKg : ex.lastWeightKg,
+            completedSets: ex.completedSets.map(() => false),
+            completed: false,
+          })),
+        };
+      }),
+    }));
+  };
+
+  const handleAddExercise = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+
+    const item = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      kind: newKind,
+      sets: newKind === 'strength' || newKind === 'timed_hold' ? newSets : undefined,
+      reps: newKind === 'strength' ? newReps : undefined,
+      durationSeconds: newKind === 'cardio' || newKind === 'timed_hold' ? newDuration : undefined,
+      restSeconds: newRest,
+      weightKg: 0,
+      completedSets:
+        newKind === 'strength' || newKind === 'timed_hold'
+          ? Array.from({ length: newSets }, () => false)
+          : [],
+      completed: false,
+    };
+
+    setPlan((prev) => ({
+      ...prev,
+      days: prev.days.map((day) =>
+        day.id === activeDay.id ? { ...day, exercises: [...day.exercises, item] } : day
+      ),
+    }));
+    setNewName('');
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSheetPreviewUrl(URL.createObjectURL(file));
+    setShowSheetModal(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-36">
+      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+        <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lime-400 text-slate-950 font-black">
+              <Dumbbell className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                {plan.title} · <span className="text-lime-400">{plan.goal}</span>
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {plan.instructor} · {plan.date} · Recupero 60&quot; / 120&quot;
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {sheetPreviewUrl && (
+              <button
+                type="button"
+                onClick={() => setShowSheetModal(true)}
+                className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 transition"
+              >
+                Foto
+              </button>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-bold text-white hover:border-lime-400 transition">
+              <ImageIcon className="h-4 w-4 text-lime-400" />
+              <span className="hidden sm:inline">Scheda</span>
+              <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setShowInstallModal(true)}
+              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400 transition"
+              title="Installa su telefono"
+            >
+              <Smartphone className="h-4 w-4" />
+              <span className="hidden sm:inline">App</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-4xl px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
+          {plan.days.map((day) => {
+            const active = day.id === activeDay.id;
+            return (
+              <button
+                key={day.id}
+                type="button"
+                onClick={() => setActiveDayId(day.id)}
+                className={`shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
+                  active
+                    ? 'bg-lime-400 text-slate-950 shadow-md shadow-lime-400/15'
+                    : 'border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                {day.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-4 pt-4 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-white">{activeDay.label}</h2>
+            {activeDay.subtitle && (
+              <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+                {activeDay.subtitle}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetSession}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400/50 hover:text-amber-300 transition"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Nuova Sessione</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {activeDay.exercises.map((ex) => (
+            <ExerciseCard
+              key={ex.id}
+              exercise={ex}
+              onToggleSet={handleToggleSet}
+              onToggleDone={handleToggleDone}
+              onChangeWeight={handleChangeWeight}
+              onChangeRest={handleChangeRest}
+              onStartTimer={triggerRest}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+
+        <form
+          onSubmit={handleAddExercise}
+          className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 space-y-3"
+        >
+          <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+            Aggiungi esercizio a {activeDay.label}
+          </span>
+
+          <input
+            type="text"
+            list="exercise-suggestions"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Nome esercizio (es. Chest press, Plank...)"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-lime-400 focus:outline-none"
+          />
+          <datalist id="exercise-suggestions">
+            {EXERCISE_SUGGESTIONS.map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <select
+              value={newKind}
+              onChange={(e) => setNewKind(e.target.value as ExerciseKind)}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-lime-400 focus:outline-none"
+            >
+              <option value="strength">Forza (kg)</option>
+              <option value="timed_hold">Tenuta (sec)</option>
+              <option value="cardio">Cardio (sec)</option>
+              <option value="mobility">Mobilità</option>
+            </select>
+
+            {(newKind === 'strength' || newKind === 'timed_hold') && (
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={newSets}
+                onChange={(e) => setNewSets(Math.max(1, parseInt(e.target.value, 10) || 3))}
+                placeholder="Serie"
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+              />
+            )}
+
+            {newKind === 'strength' && (
+              <input
+                type="text"
+                value={newReps}
+                onChange={(e) => setNewReps(e.target.value)}
+                placeholder="Rip (es. 10 o max)"
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+              />
+            )}
+
+            {(newKind === 'cardio' || newKind === 'timed_hold') && (
+              <input
+                type="number"
+                min={5}
+                step={5}
+                value={newDuration}
+                onChange={(e) => setNewDuration(Math.max(5, parseInt(e.target.value, 10) || 60))}
+                placeholder="Secondi"
+                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-lime-400 focus:outline-none"
+              />
+            )}
+
+            <select
+              value={newRest}
+              onChange={(e) => setNewRest(parseInt(e.target.value, 10))}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-lime-400 focus:outline-none"
+            >
+              <option value={60}>Recupero 60&quot;</option>
+              <option value={120}>Recupero 120&quot;</option>
+              <option value={90}>Recupero 90&quot;</option>
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-lime-400 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-lime-300 active:scale-[0.99] transition"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>Aggiungi Esercizio</span>
+          </button>
+        </form>
+      </main>
+
+      {showSheetModal && sheetPreviewUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl border border-slate-700 bg-slate-900 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Foto Scheda di Riferimento
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSheetModal(false)}
+                className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img src={sheetPreviewUrl} alt="Scheda palestra" className="w-full rounded-xl object-contain" />
+          </div>
+        </div>
+      )}
+
+      <InstallGuideModal open={showInstallModal} onClose={() => setShowInstallModal(false)} />
+
+      <TimerBar presetSeconds={timerPreset} triggerKey={timerTrigger} />
+    </div>
+  );
+}
+
+export default App;
