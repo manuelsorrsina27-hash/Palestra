@@ -29,15 +29,15 @@ export const AI_WORKOUT_PROMPT = `Analizza la scheda di allenamento allegata (im
   ]
 }
 
-Regole per "kind":
-- "strength": esercizi con serie, ripetizioni e/o carico in kg (imposta "sets" e "reps", ometti "durationSeconds").
-- "timed_hold": esercizi a tenuta/tempo come plank (imposta "sets" e "durationSeconds" in secondi).
-- "cardio": bike, tapis roulant, camminata, vogatore (imposta "durationSeconds" in secondi, es. 600 per 10 minuti).
-- "mobility": stretching o mobilità (imposta "kind": "mobility").
-
-Regole per "restSeconds":
-- Usa i secondi di recupero indicati sulla scheda; se non specificato, usa 120 per esercizi pesanti/principali e 60 per complementari, addominali o cardio.
-- Restituisci solo JSON valido.`;
+Regole fondamentali per evitare errori JSON:
+- NON usare MAI il simbolo " (virgolette doppie) dentro i testi dei campi (es. per i secondi scrivi "40s" o "40 sec", MAI "40"").
+- "kind":
+  - "strength": esercizi con serie, ripetizioni e/o carico in kg (imposta "sets" e "reps", ometti "durationSeconds").
+  - "timed_hold": esercizi a tenuta/tempo come plank (imposta "sets" e "durationSeconds" in secondi).
+  - "cardio": bike, tapis roulant, camminata, vogatore (imposta "durationSeconds" in secondi, es. 600 per 10 minuti).
+  - "mobility": stretching o mobilità (imposta "kind": "mobility").
+- "restSeconds": usa i secondi di recupero indicati sulla scheda; se non specificato, usa 120 per esercizi pesanti/principali e 60 per complementari, addominali o cardio.
+- Restituisci SOLO JSON valido.`;
 
 function normalizeKind(raw: unknown, hasReps: boolean, hasDuration: boolean): ExerciseKind {
   if (raw === 'strength' || raw === 'timed_hold' || raw === 'cardio' || raw === 'mobility') {
@@ -62,18 +62,64 @@ function extractJsonString(input: string): string {
   return trimmed;
 }
 
+function repairBrokenQuotes(jsonStr: string): string {
+  // Ripara virgolette doppie non escapate usate per indicare i secondi dentro una stringa (es. "3x40" (obiettivo)")
+  let result = '';
+  let inString = false;
+
+  for (let i = 0; i < jsonStr.length; i++) {
+    const ch = jsonStr[i];
+    const prev = i > 0 ? jsonStr[i - 1] : '';
+
+    if (ch === '"' && prev !== '\\') {
+      if (!inString) {
+        inString = true;
+        result += ch;
+      } else {
+        // Guarda il primo carattere non-spazio successivo: in JSON valido dopo la chiusura di una stringa c'è solo :, ,, }, ]
+        let j = i + 1;
+        while (j < jsonStr.length && /\s/.test(jsonStr[j])) j++;
+        const nextNonSpace = jsonStr[j];
+
+        if (
+          nextNonSpace === ':' ||
+          nextNonSpace === ',' ||
+          nextNonSpace === '}' ||
+          nextNonSpace === ']' ||
+          nextNonSpace === undefined
+        ) {
+          inString = false;
+          result += ch;
+        } else {
+          result += '\\"';
+        }
+      }
+    } else {
+      result += ch;
+    }
+  }
+
+  return result;
+}
+
 export function parseAiWorkoutPlan(rawText: string): { plan?: WorkoutPlan; error?: string } {
   if (!rawText.trim()) {
     return { error: "Incolla prima la risposta JSON generata dall'AI." };
   }
 
+  const extracted = extractJsonString(rawText);
   let parsed: unknown;
+
   try {
-    parsed = JSON.parse(extractJsonString(rawText));
+    parsed = JSON.parse(extracted);
   } catch {
-    return {
-      error: "Il testo incollato non è un JSON valido. Assicurati di copiare il blocco generato dall'AI.",
-    };
+    try {
+      parsed = JSON.parse(repairBrokenQuotes(extracted));
+    } catch {
+      return {
+        error: "Il testo incollato non è un JSON valido. Assicurati di copiare tutto il blocco generato dall'AI.",
+      };
+    }
   }
 
   if (!parsed || typeof parsed !== 'object') {
