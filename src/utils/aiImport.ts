@@ -21,6 +21,8 @@ export const AI_WORKOUT_PROMPT = `Analizza la scheda di allenamento allegata (im
           "sets": 4,
           "reps": "10",
           "durationSeconds": 60,
+          "inclinePercent": 0,
+          "speedKmh": 0,
           "restSeconds": 120,
           "note": "Eventuale nota tecnica"
         }
@@ -34,7 +36,7 @@ Regole fondamentali per evitare errori JSON:
 - "kind":
   - "strength": esercizi con serie, ripetizioni e/o carico in kg (imposta "sets" e "reps", ometti "durationSeconds").
   - "timed_hold": esercizi a tenuta/tempo come plank (imposta "sets" e "durationSeconds" in secondi).
-  - "cardio": bike, tapis roulant, camminata, vogatore (imposta "durationSeconds" in secondi, es. 600 per 10 minuti).
+  - "cardio": bike, cyclette, tapis roulant, camminata, vogatore (imposta "durationSeconds" in secondi, es. 600 per 10 minuti, ed eventualmente "inclinePercent" e "speedKmh" se indicati).
   - "mobility": stretching o mobilità (imposta "kind": "mobility").
 - "restSeconds": usa i secondi di recupero indicati sulla scheda; se non specificato, usa 120 per esercizi pesanti/principali e 60 per complementari, addominali o cardio.
 - Restituisci SOLO JSON valido.`;
@@ -63,7 +65,6 @@ function extractJsonString(input: string): string {
 }
 
 function repairBrokenQuotes(jsonStr: string): string {
-  // Ripara virgolette doppie non escapate usate per indicare i secondi dentro una stringa (es. "3x40" (obiettivo)")
   let result = '';
   let inString = false;
 
@@ -76,7 +77,6 @@ function repairBrokenQuotes(jsonStr: string): string {
         inString = true;
         result += ch;
       } else {
-        // Guarda il primo carattere non-spazio successivo: in JSON valido dopo la chiusura di una stringa c'è solo :, ,, }, ]
         let j = i + 1;
         while (j < jsonStr.length && /\s/.test(jsonStr[j])) j++;
         const nextNonSpace = jsonStr[j];
@@ -190,9 +190,21 @@ export function parseAiWorkoutPlan(rawText: string): { plan?: WorkoutPlan; error
         if (kind === 'strength') item.reps = reps ?? '10';
         else if (reps) item.reps = reps;
 
-        if (kind === 'cardio') item.durationSeconds = durationSeconds ?? 600;
-        else if (kind === 'timed_hold') item.durationSeconds = durationSeconds ?? 40;
-        else if (durationSeconds) item.durationSeconds = durationSeconds;
+        if (kind === 'cardio') {
+          item.durationSeconds = durationSeconds ?? 600;
+          item.inclinePercent =
+            typeof exObj.inclinePercent === 'number' && Number.isFinite(exObj.inclinePercent)
+              ? Math.max(0, exObj.inclinePercent)
+              : 0;
+          item.speedKmh =
+            typeof exObj.speedKmh === 'number' && Number.isFinite(exObj.speedKmh)
+              ? Math.max(0, exObj.speedKmh)
+              : 0;
+        } else if (kind === 'timed_hold') {
+          item.durationSeconds = durationSeconds ?? 40;
+        } else if (durationSeconds) {
+          item.durationSeconds = durationSeconds;
+        }
 
         if (typeof exObj.note === 'string' && exObj.note.trim()) {
           item.note = exObj.note.trim();

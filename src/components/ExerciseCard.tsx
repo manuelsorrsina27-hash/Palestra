@@ -8,6 +8,7 @@ interface ExerciseCardProps {
   onToggleSet: (exerciseId: string, setIndex: number) => void;
   onToggleDone: (exerciseId: string) => void;
   onChangeWeight: (exerciseId: string, weight: number) => void;
+  onChangeCardioMetrics: (exerciseId: string, incline: number, speed: number) => void;
   onChangeRest: (exerciseId: string, rest: number) => void;
   onStartTimer: (seconds: number) => void;
   onDelete: (exerciseId: string) => void;
@@ -18,11 +19,14 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   onToggleSet,
   onToggleDone,
   onChangeWeight,
+  onChangeCardioMetrics,
   onChangeRest,
   onStartTimer,
   onDelete,
 }) => {
   const weight = exercise.weightKg ?? 0;
+  const incline = exercise.inclinePercent ?? 0;
+  const speed = exercise.speedKmh ?? 0;
 
   return (
     <div className="rounded-2xl border border-[#2f2f2f] bg-[#202020] p-4 shadow-lg transition hover:border-[#5dd62c]/50">
@@ -130,6 +134,130 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             >
               <Plus className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {exercise.kind === 'cardio' && (
+        <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2">
+            <div>
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
+                Pendenza (%)
+              </span>
+              {typeof exercise.lastInclinePercent === 'number' && exercise.lastInclinePercent > 0 && (
+                <span className="text-[11px] font-semibold text-[#5dd62c]">
+                  Ultimo: {exercise.lastInclinePercent}%
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    Math.max(0, Number((incline - 0.5).toFixed(1))),
+                    speed
+                  )
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+                aria-label="Riduci pendenza"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="30"
+                value={incline || ''}
+                placeholder="0"
+                onChange={(e) =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    Math.max(0, parseFloat(e.target.value) || 0),
+                    speed
+                  )
+                }
+                className="w-16 rounded-lg border border-[#343434] bg-[#202020] px-1.5 py-1 text-center font-mono text-sm font-bold text-[#5dd62c] placeholder:text-[#666666] focus:border-[#5dd62c] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    Number((incline + 0.5).toFixed(1)),
+                    speed
+                  )
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+                aria-label="Aumenta pendenza"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2">
+            <div>
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9c9c9c]">
+                Velocità (km/h)
+              </span>
+              {typeof exercise.lastSpeedKmh === 'number' && exercise.lastSpeedKmh > 0 && (
+                <span className="text-[11px] font-semibold text-[#5dd62c]">
+                  Ultimo: {exercise.lastSpeedKmh} km/h
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    incline,
+                    Math.max(0, Number((speed - 0.5).toFixed(1)))
+                  )
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+                aria-label="Riduci velocità"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="40"
+                value={speed || ''}
+                placeholder="0"
+                onChange={(e) =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    incline,
+                    Math.max(0, parseFloat(e.target.value) || 0)
+                  )
+                }
+                className="w-16 rounded-lg border border-[#343434] bg-[#202020] px-1.5 py-1 text-center font-mono text-sm font-bold text-[#5dd62c] placeholder:text-[#666666] focus:border-[#5dd62c] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeCardioMetrics(
+                    exercise.id,
+                    incline,
+                    Number((speed + 0.5).toFixed(1))
+                  )
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+                aria-label="Aumenta velocità"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       )}

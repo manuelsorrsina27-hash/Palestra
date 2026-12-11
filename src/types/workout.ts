@@ -10,6 +10,10 @@ export interface ExerciseItem {
   restSeconds: number;
   weightKg?: number;
   lastWeightKg?: number;
+  inclinePercent?: number;
+  lastInclinePercent?: number;
+  speedKmh?: number;
+  lastSpeedKmh?: number;
   completedSets: boolean[];
   completed?: boolean;
   note?: string;

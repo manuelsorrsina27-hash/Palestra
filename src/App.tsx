@@ -37,6 +37,8 @@ const EXERCISE_SUGGESTIONS = [
   'Plank sui gomiti',
   'Plank sulla braccia',
   'Crunch a terra',
+  'Tapis roulant',
+  'Cyclette',
   'Bike o altro',
   'Camminata',
 ];
@@ -192,6 +194,24 @@ export function App() {
     }));
   };
 
+  const handleChangeCardioMetrics = (exerciseId: string, incline: number, speed: number) => {
+    if (!activeDay) return;
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) =>
+            ex.id === exerciseId
+              ? { ...ex, inclinePercent: incline, speedKmh: speed }
+              : ex
+          ),
+        };
+      }),
+    }));
+  };
+
   const handleChangeRest = (exerciseId: string, rest: number) => {
     if (!activeDay) return;
     updateCurrentPlan((current) => ({
@@ -231,6 +251,12 @@ export function App() {
           exercises: day.exercises.map((ex) => ({
             ...ex,
             lastWeightKg: ex.weightKg && ex.weightKg > 0 ? ex.weightKg : ex.lastWeightKg,
+            lastInclinePercent:
+              ex.inclinePercent && ex.inclinePercent > 0
+                ? ex.inclinePercent
+                : ex.lastInclinePercent,
+            lastSpeedKmh:
+              ex.speedKmh && ex.speedKmh > 0 ? ex.speedKmh : ex.lastSpeedKmh,
             completedSets: ex.completedSets.map(() => false),
             completed: false,
           })),
@@ -254,6 +280,8 @@ export function App() {
       durationSeconds: newKind === 'cardio' || newKind === 'timed_hold' ? newDuration : undefined,
       restSeconds: newRest,
       weightKg: 0,
+      inclinePercent: newKind === 'cardio' ? 0 : undefined,
+      speedKmh: newKind === 'cardio' ? 0 : undefined,
       completedSets:
         newKind === 'strength' || newKind === 'timed_hold'
           ? Array.from({ length: newSets }, () => false)
@@ -456,6 +484,7 @@ export function App() {
                   onToggleSet={handleToggleSet}
                   onToggleDone={handleToggleDone}
                   onChangeWeight={handleChangeWeight}
+                  onChangeCardioMetrics={handleChangeCardioMetrics}
                   onChangeRest={handleChangeRest}
                   onStartTimer={triggerRest}
                   onDelete={handleDelete}
@@ -476,7 +505,7 @@ export function App() {
                 list="exercise-suggestions"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nome esercizio (es. Chest press, Plank...)"
+                placeholder="Nome esercizio (es. Chest press, Tapis roulant...)"
                 className="w-full rounded-xl border border-[#323232] bg-[#0f0f0f] px-3.5 py-2.5 text-sm text-[#f8f8f8] placeholder:text-[#767676] focus:border-[#5dd62c] focus:outline-none"
               />
               <datalist id="exercise-suggestions">
@@ -493,7 +522,7 @@ export function App() {
                 >
                   <option value="strength">Forza (kg)</option>
                   <option value="timed_hold">Tenuta (sec)</option>
-                  <option value="cardio">Cardio (sec)</option>
+                  <option value="cardio">Cardio (sec / % / km/h)</option>
                   <option value="mobility">Mobilità</option>
                 </select>
 
