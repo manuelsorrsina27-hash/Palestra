@@ -1,12 +1,24 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { Plus, RotateCcw, Image as ImageIcon, Smartphone, X, Dumbbell } from 'lucide-react';
+import {
+  Plus,
+  RotateCcw,
+  Image as ImageIcon,
+  Smartphone,
+  X,
+  Dumbbell,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { DEFAULT_WORKOUT_PLAN } from './data/defaultWorkout';
 import type { ExerciseKind, WorkoutPlan } from './types/workout';
 import { ExerciseCard } from './components/ExerciseCard';
 import { TimerBar } from './components/TimerBar';
 import { InstallGuideModal } from './components/InstallGuideModal';
+import { ImportAiModal } from './components/ImportAiModal';
 
-const STORAGE_KEY = 'palestra_tracker_v1';
+const PLANS_STORAGE_KEY = 'palestra_plans_v1';
+const ACTIVE_PLAN_STORAGE_KEY = 'palestra_active_plan_v1';
+const LEGACY_STORAGE_KEY = 'palestra_tracker_v1';
 
 const EXERCISE_SUGGESTIONS = [
   'Chest press',
@@ -31,15 +43,40 @@ const EXERCISE_SUGGESTIONS = [
   'Camminata',
 ];
 
+function loadInitialPlans(): WorkoutPlan[] {
+  try {
+    const savedPlans = localStorage.getItem(PLANS_STORAGE_KEY);
+    if (savedPlans) {
+      const parsed = JSON.parse(savedPlans) as WorkoutPlan[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsedLegacy = JSON.parse(legacy) as WorkoutPlan;
+      if (parsedLegacy && Array.isArray(parsedLegacy.days) && parsedLegacy.days.length > 0) {
+        return [parsedLegacy];
+      }
+    }
+  } catch {
+    // Fallback su scheda predefinita
+  }
+  return [DEFAULT_WORKOUT_PLAN];
+}
+
 export function App() {
-  const [plan, setPlan] = useState<WorkoutPlan>(() => {
+  const [plans, setPlans] = useState<WorkoutPlan[]>(loadInitialPlans);
+  const [activePlanIndex, setActivePlanIndex] = useState<number>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as WorkoutPlan) : DEFAULT_WORKOUT_PLAN;
+      const idx = parseInt(localStorage.getItem(ACTIVE_PLAN_STORAGE_KEY) || '0', 10);
+      return Number.isFinite(idx) && idx >= 0 ? idx : 0;
     } catch {
-      return DEFAULT_WORKOUT_PLAN;
+      return 0;
     }
   });
+
+  const safePlanIndex = Math.min(activePlanIndex, Math.max(0, plans.length - 1));
+  const plan = plans[safePlanIndex] ?? DEFAULT_WORKOUT_PLAN;
 
   const [activeDayId, setActiveDayId] = useState<string>(plan.days[0]?.id ?? 'giorno-1');
   const [timerPreset, setTimerPreset] = useState<number | null>(null);
@@ -48,6 +85,7 @@ export function App() {
   const [sheetPreviewUrl, setSheetPreviewUrl] = useState<string | null>(null);
   const [showSheetModal, setShowSheetModal] = useState<boolean>(false);
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+  const [showImportModal, setShowImportModal] = useState<boolean>(false);
 
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState<ExerciseKind>('strength');
@@ -58,13 +96,43 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(plan));
+      localStorage.setItem(PLANS_STORAGE_KEY, JSON.stringify(plans));
+      localStorage.setItem(ACTIVE_PLAN_STORAGE_KEY, String(safePlanIndex));
     } catch {
       // Ignora limiti storage
     }
-  }, [plan]);
+  }, [plans, safePlanIndex]);
+
+  useEffect(() => {
+    if (!plan.days.some((d) => d.id === activeDayId)) {
+      setActiveDayId(plan.days[0]?.id ?? 'giorno-1');
+    }
+  }, [plan, activeDayId]);
 
   const activeDay = plan.days.find((d) => d.id === activeDayId) ?? plan.days[0];
+
+  const updateCurrentPlan = (updater: (current: WorkoutPlan) => WorkoutPlan) => {
+    setPlans((prev) =>
+      prev.map((item, idx) => (idx === safePlanIndex ? updater(item) : item))
+    );
+  };
+
+  const handleImportPlan = (imported: WorkoutPlan) => {
+    const nextPlans = [...plans, imported];
+    const nextIndex = nextPlans.length - 1;
+    setPlans(nextPlans);
+    setActivePlanIndex(nextIndex);
+    setActiveDayId(imported.days[0]?.id ?? 'giorno-1');
+  };
+
+  const handleDeletePlan = () => {
+    if (plans.length <= 1) return;
+    const filtered = plans.filter((_, idx) => idx !== safePlanIndex);
+    const nextIndex = Math.max(0, safePlanIndex - 1);
+    setPlans(filtered);
+    setActivePlanIndex(nextIndex);
+    setActiveDayId(filtered[nextIndex]?.days[0]?.id ?? 'giorno-1');
+  };
 
   const triggerRest = (sec: number) => {
     setTimerPreset(sec);
@@ -74,9 +142,9 @@ export function App() {
   const handleToggleSet = (exerciseId: string, setIndex: number) => {
     let restToStart: number | null = null;
 
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) => {
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
         if (day.id !== activeDay.id) return day;
         return {
           ...day,
@@ -96,9 +164,9 @@ export function App() {
   };
 
   const handleToggleDone = (exerciseId: string) => {
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) => {
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
         if (day.id !== activeDay.id) return day;
         return {
           ...day,
@@ -111,9 +179,9 @@ export function App() {
   };
 
   const handleChangeWeight = (exerciseId: string, weight: number) => {
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) => {
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
         if (day.id !== activeDay.id) return day;
         return {
           ...day,
@@ -126,9 +194,9 @@ export function App() {
   };
 
   const handleChangeRest = (exerciseId: string, rest: number) => {
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) => {
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
         if (day.id !== activeDay.id) return day;
         return {
           ...day,
@@ -141,9 +209,9 @@ export function App() {
   };
 
   const handleDelete = (exerciseId: string) => {
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) =>
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) =>
         day.id === activeDay.id
           ? { ...day, exercises: day.exercises.filter((ex) => ex.id !== exerciseId) }
           : day
@@ -152,9 +220,9 @@ export function App() {
   };
 
   const handleResetSession = () => {
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) => {
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
         if (day.id !== activeDay.id) return day;
         return {
           ...day,
@@ -190,9 +258,9 @@ export function App() {
       completed: false,
     };
 
-    setPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((day) =>
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) =>
         day.id === activeDay.id ? { ...day, exercises: [...day.exercises, item] } : day
       ),
     }));
@@ -210,21 +278,31 @@ export function App() {
     <div className="min-h-screen bg-[#0f0f0f] text-[#f8f8f8] pb-36">
       <header className="sticky top-0 z-30 border-b border-[#262626] bg-[#0f0f0f]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
               <Dumbbell className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#f8f8f8]">
+            <div className="min-w-0">
+              <h1 className="truncate text-base sm:text-lg font-extrabold tracking-tight text-[#f8f8f8]">
                 {plan.title} · <span className="text-[#5dd62c]">{plan.goal}</span>
               </h1>
-              <p className="text-[11px] text-[#9e9e9e]">
+              <p className="truncate text-[11px] text-[#9e9e9e]">
                 {plan.instructor} · {plan.date} · Recupero 60&quot; / 120&quot;
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-[#337418] bg-[#337418]/35 px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
+              title="Importa scheda tramite AI"
+            >
+              <Sparkles className="h-4 w-4 text-[#5dd62c]" />
+              <span className="hidden sm:inline">Importa da AI</span>
+            </button>
+
             {sheetPreviewUrl && (
               <button
                 type="button"
@@ -237,7 +315,7 @@ export function App() {
 
             <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition">
               <ImageIcon className="h-4 w-4 text-[#5dd62c]" />
-              <span className="hidden sm:inline">Scheda</span>
+              <span className="hidden md:inline">Scheda</span>
               <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
             </label>
 
@@ -248,10 +326,43 @@ export function App() {
               title="Installa su telefono"
             >
               <Smartphone className="h-4 w-4 text-[#5dd62c]" />
-              <span className="hidden sm:inline">App</span>
+              <span className="hidden md:inline">App</span>
             </button>
           </div>
         </div>
+
+        {plans.length > 1 && (
+          <div className="mx-auto max-w-4xl px-4 pb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {plans.map((p, idx) => (
+                <button
+                  key={`${p.title}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setActivePlanIndex(idx);
+                    setActiveDayId(p.days[0]?.id ?? 'giorno-1');
+                  }}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    idx === safePlanIndex
+                      ? 'border border-[#5dd62c] bg-[#337418]/45 text-[#f8f8f8]'
+                      : 'border border-[#282828] bg-[#171717] text-[#a0a0a0] hover:text-[#f8f8f8]'
+                  }`}
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleDeletePlan}
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#2c2c2c] bg-[#171717] px-2 py-1 text-[11px] text-[#9c9c9c] hover:text-rose-400 transition"
+              title="Elimina scheda attiva"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span className="hidden sm:inline">Rimuovi</span>
+            </button>
+          </div>
+        )}
 
         <div className="mx-auto max-w-4xl px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
           {plan.days.map((day) => {
@@ -418,6 +529,12 @@ export function App() {
           </div>
         </div>
       )}
+
+      <ImportAiModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImportPlan={handleImportPlan}
+      />
 
       <InstallGuideModal open={showInstallModal} onClose={() => setShowInstallModal(false)} />
 
