@@ -69,6 +69,8 @@ async function readJsonBody(req: IncomingMessage): Promise<ParseRequestBody | nu
   return JSON.parse(raw) as ParseRequestBody;
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') {
     res.statusCode = 405;
@@ -144,48 +146,64 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  try {
-    const geminiRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_INSTRUCTION }],
-        },
-        contents: [
+  const payload = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: SYSTEM_INSTRUCTION }],
+    },
+    contents: [
+      {
+        role: 'user',
+        parts: [
           {
-            role: 'user',
-            parts: [
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64Data,
-                },
-              },
-              {
-                text: 'Converti questa scheda di allenamento nel formato JSON richiesto.',
-              },
-            ],
+            inlineData: {
+              mimeType,
+              data: base64Data,
+            },
+          },
+          {
+            text: 'Converti questa scheda di allenamento nel formato JSON richiesto.',
           },
         ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: WORKOUT_RESPONSE_SCHEMA,
-        },
-      }),
-    });
+      },
+    ],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: WORKOUT_RESPONSE_SCHEMA,
+    },
+  });
 
-    const data = (await geminiRes.json()) as {
+  const retryDelays = [1000, 2500];
+
+  try {
+    let geminiRes: Response | null = null;
+    let data: {
       error?: { message?: string };
       candidates?: Array<{
         content?: {
           parts?: Array<{ text?: string }>;
         };
       }>;
-    };
+    } = {};
 
-    if (!geminiRes.ok) {
-      res.statusCode = geminiRes.status;
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+      geminiRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      });
+
+      data = (await geminiRes.json()) as typeof data;
+
+      const isTransient = geminiRes.status === 503 || geminiRes.status === 429;
+      if (!isTransient || attempt === retryDelays.length) {
+        break;
+      }
+
+      await sleep(retryDelays[attempt]);
+    }
+
+    if (!geminiRes || !geminiRes.ok) {
+      res.statusCode = geminiRes?.status || 502;
       res.setHeader('Content-Type', 'application/json');
       res.end(
         JSON.stringify({
