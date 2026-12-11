@@ -8,12 +8,15 @@ import {
   Dumbbell,
   Sparkles,
   Trash2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import type { ExerciseKind, WorkoutPlan } from './types/workout';
 import { ExerciseCard } from './components/ExerciseCard';
 import { TimerBar } from './components/TimerBar';
 import { InstallGuideModal } from './components/InstallGuideModal';
 import { ImportAiModal } from './components/ImportAiModal';
+import { fileToCompressedSheetDataUrl } from './utils/imageSheet';
 
 const PLANS_STORAGE_KEY = 'palestra_plans_v1';
 const ACTIVE_PLAN_STORAGE_KEY = 'palestra_active_plan_v1';
@@ -75,8 +78,13 @@ export function App() {
   const [timerPreset, setTimerPreset] = useState<number | null>(null);
   const [timerTrigger, setTimerTrigger] = useState<number>(0);
 
-  const [sheetPreviewUrl, setSheetPreviewUrl] = useState<string | null>(null);
   const [showSheetModal, setShowSheetModal] = useState<boolean>(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
   const [showImportModal, setShowImportModal] = useState<boolean>(false);
 
@@ -92,7 +100,7 @@ export function App() {
       localStorage.setItem(PLANS_STORAGE_KEY, JSON.stringify(plans));
       localStorage.setItem(ACTIVE_PLAN_STORAGE_KEY, String(safePlanIndex));
     } catch {
-      // Ignora limiti storage
+      setSheetError("Spazio locale esaurito: prova con un'immagine più leggera.");
     }
   }, [plans, safePlanIndex]);
 
@@ -106,7 +114,14 @@ export function App() {
     }
   }, [plan, activeDayId]);
 
+  const resetViewerTransform = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setIsDragging(false);
+  };
+
   const activeDay = plan ? plan.days.find((d) => d.id === activeDayId) ?? plan.days[0] : null;
+  const currentSheetImage = plan?.sheetImage;
 
   const updateCurrentPlan = (updater: (current: WorkoutPlan) => WorkoutPlan) => {
     if (!plan) return;
@@ -298,11 +313,70 @@ export function App() {
     setNewName('');
   };
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setSheetPreviewUrl(URL.createObjectURL(file));
-    setShowSheetModal(true);
+    e.target.value = '';
+    if (!file || !plan) return;
+
+    setSheetError(null);
+    try {
+      const compressedDataUrl = await fileToCompressedSheetDataUrl(file);
+      updateCurrentPlan((current) => ({
+        ...current,
+        sheetImage: compressedDataUrl,
+      }));
+      resetViewerTransform();
+      setShowSheetModal(true);
+    } catch {
+      setSheetError("Impossibile caricare l'immagine della scheda.");
+    }
+  };
+
+  const handleRemoveSheetImage = () => {
+    updateCurrentPlan((current) => {
+      const next = { ...current };
+      delete next.sheetImage;
+      return next;
+    });
+    resetViewerTransform();
+    setShowSheetModal(false);
+  };
+
+  const handleZoomStep = (delta: number) => {
+    setZoom((prev) => {
+      const next = Math.min(4, Math.max(1, Number((prev + delta).toFixed(2))));
+      if (next === 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const handleWheelZoom = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    handleZoomStep(delta);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || zoom <= 1) return;
+    setPan({
+      x: e.clientX - dragStart.x,
+      y: e.clientY - dragStart.y,
+    });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setIsDragging(false);
   };
 
   return (
@@ -347,21 +421,26 @@ export function App() {
               <span className="hidden sm:inline">Importa da AI</span>
             </button>
 
-            {sheetPreviewUrl && (
+            {currentSheetImage && (
               <button
                 type="button"
-                onClick={() => setShowSheetModal(true)}
+                onClick={() => {
+                  resetViewerTransform();
+                  setShowSheetModal(true);
+                }}
                 className="rounded-xl border border-[#337418] bg-[#337418]/25 px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
               >
                 Foto
               </button>
             )}
 
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition">
-              <ImageIcon className="h-4 w-4 text-[#5dd62c]" />
-              <span className="hidden md:inline">Scheda</span>
-              <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
-            </label>
+            {plan && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition">
+                <ImageIcon className="h-4 w-4 text-[#5dd62c]" />
+                <span className="hidden md:inline">Scheda</span>
+                <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+              </label>
+            )}
 
             <button
               type="button"
@@ -374,6 +453,14 @@ export function App() {
             </button>
           </div>
         </div>
+
+        {sheetError && (
+          <div className="mx-auto max-w-4xl px-4 pb-2">
+            <p className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs text-rose-200">
+              {sheetError}
+            </p>
+          </div>
+        )}
 
         {plan && plans.length > 1 && (
           <div className="mx-auto max-w-4xl px-4 pb-2 flex items-center justify-between gap-2">
@@ -583,22 +670,89 @@ export function App() {
         )}
       </main>
 
-      {showSheetModal && sheetPreviewUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl border border-[#333333] bg-[#202020] p-3">
-            <div className="mb-2 flex items-center justify-between">
+      {showSheetModal && currentSheetImage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#333333] bg-[#202020] p-3 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#dcdcdc]">
-                Foto Scheda di Riferimento
+                Foto Scheda · Zoom {Math.round(zoom * 100)}%
               </span>
-              <button
-                type="button"
-                onClick={() => setShowSheetModal(false)}
-                className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#b8b8b8] hover:text-[#f8f8f8]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleZoomStep(-0.5)}
+                  disabled={zoom <= 1}
+                  className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#f8f8f8] disabled:opacity-40 hover:border-[#5dd62c] transition"
+                  aria-label="Riduci zoom"
+                >
+                  <ZoomOut className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={resetViewerTransform}
+                  className="rounded-lg border border-[#323232] bg-[#0f0f0f] px-2.5 py-1 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
+                >
+                  1x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleZoomStep(0.5)}
+                  disabled={zoom >= 4}
+                  className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#f8f8f8] disabled:opacity-40 hover:border-[#5dd62c] transition"
+                  aria-label="Aumenta zoom"
+                >
+                  <ZoomIn className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemoveSheetImage}
+                  className="rounded-lg border border-rose-500/40 bg-rose-950/35 px-2.5 py-1 text-xs font-bold text-rose-200 hover:bg-rose-950/60 transition"
+                >
+                  Elimina foto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetViewerTransform();
+                    setShowSheetModal(false);
+                  }}
+                  className="rounded-lg border border-[#323232] bg-[#0f0f0f] p-1.5 text-[#b8b8b8] hover:text-[#f8f8f8]"
+                  aria-label="Chiudi anteprima"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <img src={sheetPreviewUrl} alt="Scheda palestra" className="w-full rounded-xl object-contain" />
+
+            <div
+              onWheel={handleWheelZoom}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className={`relative flex min-h-[260px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-[#2d2d2d] bg-[#0f0f0f] select-none touch-none ${
+                zoom > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
+              }`}
+              onClick={() => {
+                if (zoom === 1) setZoom(2);
+              }}
+            >
+              <img
+                src={currentSheetImage}
+                alt="Scheda palestra"
+                draggable={false}
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transformOrigin: 'center center',
+                }}
+                className="max-h-[72vh] w-auto max-w-full rounded-lg object-contain transition-transform duration-75"
+              />
+            </div>
+
+            <p className="text-[11px] text-[#9e9e9e]">
+              Usa la rotellina o i pulsanti <strong className="text-[#f8f8f8]">- / 1x / +</strong> per zoomare, e trascina quando è ingrandita.
+            </p>
           </div>
         </div>
       )}

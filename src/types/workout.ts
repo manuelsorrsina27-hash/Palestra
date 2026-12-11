@@ -31,5 +31,6 @@ export interface WorkoutPlan {
   goal: string;
   instructor: string;
   date: string;
+  sheetImage?: string;
   days: WorkoutDay[];
 }
