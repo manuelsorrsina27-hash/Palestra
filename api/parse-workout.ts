@@ -128,7 +128,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  // Limite ~6 MB sul payload base64 per evitare timeout/payload troppo grandi
   if (base64Data.length > 8_500_000) {
     res.statusCode = 413;
     res.setHeader('Content-Type', 'application/json');
@@ -140,7 +139,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -172,7 +171,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: WORKOUT_RESPONSE_SCHEMA,
-          temperature: 0.1,
         },
       }),
     });
