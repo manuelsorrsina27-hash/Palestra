@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
-import { Play, Pause, RotateCcw, Plus, Minus, Volume2, VolumeX, Timer } from 'lucide-react';
+import { Play, Pause, RotateCcw, Plus, Minus, Volume2, VolumeX } from 'lucide-react';
 import { formatSeconds, playTimerDoneSound } from '../utils/feedback';
 
 interface TimerBarProps {
@@ -157,65 +157,65 @@ export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey })
   return (
     <div className="fixed bottom-0 inset-x-0 z-40 border-t border-[#2b2b2b] bg-[#141414]/95 backdrop-blur-md">
       <div className="h-1 w-full bg-[#5dd62c]" />
-      <div className="mx-auto max-w-4xl px-3 sm:px-4 py-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#337418] bg-[#337418]/30 px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5dd62c]">
-              <Timer className="h-3.5 w-3.5" /> Recupero
+      <div className="mx-auto max-w-4xl px-3 sm:px-4 py-2 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#5dd62c]">
+              Timer
             </span>
-            <span className="font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#f8f8f8]">
+            <span className="font-mono text-xl sm:text-2xl font-black tracking-tight text-[#f8f8f8]">
               {formatSeconds(remaining)}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => adjustSeconds(-10)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
               aria-label="Riduci 10 secondi"
             >
-              <Minus className="h-4 w-4" />
+              <Minus className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={handleToggleRun}
-              className={`flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-extrabold transition active:scale-95 ${
+              className={`flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-extrabold transition active:scale-95 ${
                 running
                   ? 'border border-[#5dd62c] bg-[#202020] text-[#5dd62c]'
                   : 'bg-[#5dd62c] text-[#0f0f0f] shadow-md shadow-[#5dd62c]/20'
               }`}
             >
-              {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+              {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
               <span>{running ? 'Pausa' : 'Avvia'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => adjustSeconds(10)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
               aria-label="Aumenta 10 secondi"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
               aria-label="Reset timer"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={() => setSoundOn((s) => !s)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
               aria-label={soundOn ? 'Disattiva audio' : 'Attiva audio'}
             >
-              {soundOn ? <Volume2 className="h-4 w-4 text-[#5dd62c]" /> : <VolumeX className="h-4 w-4" />}
+              {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#5dd62c]" /> : <VolumeX className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>

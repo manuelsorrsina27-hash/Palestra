@@ -435,9 +435,9 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f] text-[#f8f8f8] pb-36">
+    <div className="min-h-screen overflow-x-hidden bg-[#0f0f0f] text-[#f8f8f8] pb-36">
       <header className="sticky top-0 z-30 border-b border-[#262626] bg-[#0f0f0f]/95 backdrop-blur-md">
-        <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
+        <div className="mx-auto max-w-4xl px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
               <Dumbbell className="h-5 w-5" />
@@ -465,7 +465,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
@@ -512,7 +512,7 @@ export function App() {
         </div>
 
         {sheetError && (
-          <div className="mx-auto max-w-4xl px-4 pb-2">
+          <div className="mx-auto max-w-4xl px-3.5 sm:px-4 pb-2">
             <p className="rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs text-rose-200">
               {sheetError}
             </p>
@@ -520,8 +520,8 @@ export function App() {
         )}
 
         {plan && plans.length > 1 && (
-          <div className="mx-auto max-w-4xl px-4 pb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="mx-auto max-w-4xl px-3.5 sm:px-4 pb-2 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
               {plans.map((p, idx) => (
                 <button
                   key={`${p.title}-${idx}`}
@@ -530,7 +530,7 @@ export function App() {
                     setActivePlanIndex(idx);
                     setActiveDayId(p.days[0]?.id ?? '');
                   }}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`max-w-[175px] truncate shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                     idx === safePlanIndex
                       ? 'border border-[#5dd62c] bg-[#337418]/45 text-[#f8f8f8]'
                       : 'border border-[#282828] bg-[#171717] text-[#a0a0a0] hover:text-[#f8f8f8]'
@@ -546,14 +546,14 @@ export function App() {
               className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#2c2c2c] bg-[#171717] px-2 py-1 text-[11px] text-[#9c9c9c] hover:text-rose-400 transition"
               title="Elimina scheda attiva"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Rimuovi</span>
             </button>
           </div>
         )}
 
         {plan && plan.days.length > 0 && activeDay && (
-          <div className="mx-auto max-w-4xl px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
+          <div className="mx-auto max-w-4xl px-3.5 sm:px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
             {plan.days.map((day) => {
               const active = day.id === activeDay.id;
               return (
@@ -561,7 +561,7 @@ export function App() {
                   key={day.id}
                   type="button"
                   onClick={() => setActiveDayId(day.id)}
-                  className={`shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
+                  className={`shrink-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition ${
                     active
                       ? 'bg-[#5dd62c] text-[#0f0f0f] shadow-md shadow-[#5dd62c]/20'
                       : 'border border-[#2b2b2b] bg-[#202020] text-[#cfcfcf] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
@@ -575,7 +575,7 @@ export function App() {
         )}
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pt-4 space-y-4">
+      <main className="mx-auto max-w-4xl px-3.5 sm:px-4 pt-4 space-y-4">
         {!plan || !activeDay ? (
           <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-[#2d2d2d] bg-[#202020] px-6 py-12 text-center space-y-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#337418] bg-[#0f0f0f] text-[#5dd62c]">
@@ -586,7 +586,7 @@ export function App() {
                 Carica la tua prima scheda per iniziare
               </h2>
               <p className="text-xs sm:text-sm text-[#a8a8a8]">
-                Copia il prompt, allega la foto o il PDF della scheda su Gemini o ChatGPT e incolla qui il risultato.
+                Carica la foto o il PDF della scheda per importarla in automatico oppure incolla il JSON.
               </p>
             </div>
             <button
@@ -600,11 +600,13 @@ export function App() {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-bold text-[#f8f8f8]">{activeDay.label}</h2>
+            <div className="flex items-start sm:items-center justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base sm:text-lg font-bold text-[#f8f8f8] leading-snug break-words">
+                  {activeDay.label}
+                </h2>
                 {activeDay.subtitle && (
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5dd62c]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5dd62c] leading-snug mt-0.5">
                     {activeDay.subtitle}
                   </p>
                 )}
@@ -613,7 +615,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleResetSession}
-                className="flex items-center gap-1.5 rounded-xl border border-[#2e2e2e] bg-[#202020] px-3 py-2 text-xs font-semibold text-[#d4d4d4] hover:border-[#5dd62c]/60 hover:text-[#f8f8f8] transition"
+                className="shrink-0 flex items-center gap-1.5 rounded-xl border border-[#2e2e2e] bg-[#202020] px-3 py-2 text-xs font-semibold text-[#d4d4d4] hover:border-[#5dd62c]/60 hover:text-[#f8f8f8] transition"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-[#5dd62c]" />
                 <span>Nuova Sessione</span>
