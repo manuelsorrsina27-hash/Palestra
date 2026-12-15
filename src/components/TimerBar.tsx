@@ -1,183 +1,243 @@
-﻿import React, { useEffect, useState } from 'react';
-import { Play, Pause, RotateCcw, Plus, Minus, Timer, Watch, Volume2, VolumeX } from 'lucide-react';
-import { formatSeconds, triggerTimerAlert } from '../utils/feedback';
+﻿import React, { useEffect, useRef, useState } from 'react';
+import { Play, Pause, RotateCcw, Plus, Minus, Volume2, VolumeX, Timer } from 'lucide-react';
+import { formatSeconds, playTimerDoneSound } from '../utils/feedback';
 
 interface TimerBarProps {
   presetSeconds: number | null;
   triggerKey: number;
 }
 
+const PRESETS = [
+  { label: '40s', sec: 40 },
+  { label: '60s', sec: 60 },
+  { label: '90s', sec: 90 },
+  { label: '120s', sec: 120 },
+  { label: '10 min', sec: 600 },
+];
+
 export const TimerBar: React.FC<TimerBarProps> = ({ presetSeconds, triggerKey }) => {
-  const [mode, setMode] = useState<'countdown' | 'stopwatch'>('countdown');
-  const [targetSec, setTargetSec] = useState<number>(60);
-  const [remainingSec, setRemainingSec] = useState<number>(60);
-  const [stopwatchSec, setStopwatchSec] = useState<number>(0);
+  const [remaining, setRemaining] = useState<number>(60);
   const [running, setRunning] = useState<boolean>(false);
-  const [muted, setMuted] = useState<boolean>(false);
+  const [soundOn, setSoundOn] = useState<boolean>(true);
+
+  const endTimeRef = useRef<number | null>(null);
+  const remainingRef = useRef<number>(60);
+  const soundOnRef = useRef<boolean>(true);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+
+  remainingRef.current = remaining;
+  soundOnRef.current = soundOn;
+
+  const releaseWakeLock = async () => {
+    if (wakeLockRef.current) {
+      try {
+        await wakeLockRef.current.release();
+      } catch {
+        // Ignora errori di rilascio
+      }
+      wakeLockRef.current = null;
+    }
+  };
+
+  const requestWakeLock = async () => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    if (document.visibilityState !== 'visible') return;
+    try {
+      if (!wakeLockRef.current) {
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+      }
+    } catch {
+      // Alcuni browser o stati non concedono il wake lock
+    }
+  };
+
+  const syncFromClock = () => {
+    if (!running || endTimeRef.current === null) return;
+    const diffSec = Math.ceil((endTimeRef.current - Date.now()) / 1000);
+    if (diffSec <= 0) {
+      endTimeRef.current = null;
+      setRemaining(0);
+      setRunning(false);
+      void releaseWakeLock();
+      if (soundOnRef.current) playTimerDoneSound();
+    } else {
+      setRemaining(diffSec);
+    }
+  };
 
   useEffect(() => {
     if (presetSeconds && presetSeconds > 0) {
-      setMode('countdown');
-      setTargetSec(presetSeconds);
-      setRemainingSec(presetSeconds);
+      endTimeRef.current = Date.now() + presetSeconds * 1000;
+      setRemaining(presetSeconds);
       setRunning(true);
     }
   }, [presetSeconds, triggerKey]);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      endTimeRef.current = null;
+      void releaseWakeLock();
+      return;
+    }
+
+    if (endTimeRef.current === null) {
+      endTimeRef.current = Date.now() + remainingRef.current * 1000;
+    }
+
+    void requestWakeLock();
+    syncFromClock();
+
     const id = window.setInterval(() => {
-      if (mode === 'stopwatch') {
-        setStopwatchSec((s) => s + 1);
-      } else {
-        setRemainingSec((prev) => {
-          if (prev <= 1) {
-            setRunning(false);
-            triggerTimerAlert(muted);
-            return 0;
-          }
-          return prev - 1;
-        });
+      syncFromClock();
+    }, 250);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromClock();
+        void requestWakeLock();
       }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running, mode, muted]);
+    };
+
+    window.addEventListener('focus', syncFromClock);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', syncFromClock);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [running]);
+
+  useEffect(() => {
+    return () => {
+      void releaseWakeLock();
+    };
+  }, []);
 
   const selectPreset = (sec: number) => {
-    setMode('countdown');
-    setTargetSec(sec);
-    setRemainingSec(sec);
-    setRunning(true);
-  };
-
-  const adjust = (delta: number) => {
-    if (mode === 'countdown') {
-      const next = Math.max(5, remainingSec + delta);
-      setRemainingSec(next);
-      setTargetSec(next);
+    setRemaining(sec);
+    if (running) {
+      endTimeRef.current = Date.now() + sec * 1000;
     } else {
-      setStopwatchSec((s) => Math.max(0, s + delta));
+      endTimeRef.current = null;
     }
   };
 
-  const reset = () => {
-    setRunning(false);
-    if (mode === 'countdown') setRemainingSec(targetSec);
-    else setStopwatchSec(0);
+  const adjustSeconds = (delta: number) => {
+    const next = Math.max(0, remaining + delta);
+    setRemaining(next);
+    if (running) {
+      if (next <= 0) {
+        endTimeRef.current = null;
+        setRunning(false);
+      } else {
+        endTimeRef.current = Date.now() + next * 1000;
+      }
+    }
   };
 
-  const displayTime = mode === 'countdown' ? formatSeconds(remainingSec) : formatSeconds(stopwatchSec);
-  const pct = mode === 'countdown' && targetSec > 0 ? Math.min(100, (remainingSec / targetSec) * 100) : 0;
+  const handleToggleRun = () => {
+    if (running) {
+      syncFromClock();
+      setRunning(false);
+    } else {
+      const startSec = remaining > 0 ? remaining : 60;
+      setRemaining(startSec);
+      endTimeRef.current = Date.now() + startSec * 1000;
+      setRunning(true);
+    }
+  };
+
+  const handleReset = () => {
+    setRunning(false);
+    endTimeRef.current = null;
+    setRemaining(presetSeconds || 60);
+  };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2e2e2e] bg-[#202020]/95 backdrop-blur-md shadow-2xl">
-      {mode === 'countdown' && (
-        <div className="h-1 w-full bg-[#0f0f0f]">
-          <div className="h-full bg-[#5dd62c] transition-all duration-500" style={{ width: `${pct}%` }} />
-        </div>
-      )}
-
-      <div className="mx-auto max-w-4xl px-3 py-2.5">
+    <div className="fixed bottom-0 inset-x-0 z-40 border-t border-[#2b2b2b] bg-[#141414]/95 backdrop-blur-md">
+      <div className="h-1 w-full bg-[#5dd62c]" />
+      <div className="mx-auto max-w-4xl px-3 sm:px-4 py-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setRunning(false);
-                setMode((m) => (m === 'countdown' ? 'stopwatch' : 'countdown'));
-              }}
-              className="flex items-center gap-1.5 rounded-xl border border-[#337418] bg-[#0f0f0f] px-3 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
-            >
-              {mode === 'countdown' ? (
-                <Timer className="h-4 w-4 text-[#5dd62c]" />
-              ) : (
-                <Watch className="h-4 w-4 text-[#5dd62c]" />
-              )}
-              <span>{mode === 'countdown' ? 'RECUPERO' : 'CRONO'}</span>
-            </button>
-
-            <span
-              className={`font-mono text-2xl sm:text-3xl font-bold tracking-tight ${
-                mode === 'countdown' && remainingSec === 0 ? 'text-[#5dd62c] animate-pulse' : 'text-[#f8f8f8]'
-              }`}
-            >
-              {displayTime}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#337418] bg-[#337418]/30 px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5dd62c]">
+              <Timer className="h-3.5 w-3.5" /> Recupero
+            </span>
+            <span className="font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#f8f8f8]">
+              {formatSeconds(remaining)}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => adjust(-15)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
-              aria-label="-15 secondi"
+              onClick={() => adjustSeconds(-10)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+              aria-label="Riduci 10 secondi"
             >
               <Minus className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={() => setRunning((r) => !r)}
-              className={`flex h-10 px-4 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold active:scale-95 transition ${
+              onClick={handleToggleRun}
+              className={`flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-extrabold transition active:scale-95 ${
                 running
-                  ? 'bg-[#337418] text-[#f8f8f8] border border-[#5dd62c]'
-                  : 'bg-[#5dd62c] text-[#0f0f0f] hover:brightness-105'
+                  ? 'border border-[#5dd62c] bg-[#202020] text-[#5dd62c]'
+                  : 'bg-[#5dd62c] text-[#0f0f0f] shadow-md shadow-[#5dd62c]/20'
               }`}
             >
-              {running ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
-              <span className="hidden sm:inline">{running ? 'Pausa' : 'Avvia'}</span>
+              {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+              <span>{running ? 'Pausa' : 'Avvia'}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => adjust(15)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
-              aria-label="+15 secondi"
+              onClick={() => adjustSeconds(10)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#f8f8f8] hover:border-[#5dd62c]/50 active:scale-95 transition"
+              aria-label="Aumenta 10 secondi"
             >
               <Plus className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={reset}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#b8b8b8] hover:text-[#f8f8f8] active:scale-95 transition"
-              aria-label="Reset"
+              onClick={handleReset}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
+              aria-label="Reset timer"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] text-[#d4d4d4] hover:border-[#5dd62c]/50 transition"
-              aria-label="Audio"
+              onClick={() => setSoundOn((s) => !s)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f2f2f] bg-[#202020] text-[#cccccc] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8] transition"
+              aria-label={soundOn ? 'Disattiva audio' : 'Attiva audio'}
             >
-              {muted ? <VolumeX className="h-4 w-4 text-[#8a8a8a]" /> : <Volume2 className="h-4 w-4 text-[#5dd62c]" />}
+              {soundOn ? <Volume2 className="h-4 w-4 text-[#5dd62c]" /> : <VolumeX className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
-        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {[
-            { label: '40s', sec: 40 },
-            { label: '60s', sec: 60 },
-            { label: '90s', sec: 90 },
-            { label: '120s', sec: 120 },
-            { label: '10 min', sec: 600 },
-          ].map((p) => (
-            <button
-              key={p.sec}
-              type="button"
-              onClick={() => selectPreset(p.sec)}
-              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                mode === 'countdown' && targetSec === p.sec
-                  ? 'border border-[#5dd62c] bg-[#337418]/45 text-[#f8f8f8]'
-                  : 'border border-[#2b2b2b] bg-[#0f0f0f] text-[#a5a5a5] hover:text-[#f8f8f8]'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {PRESETS.map((p) => {
+            const active = remaining === p.sec;
+            return (
+              <button
+                key={p.sec}
+                type="button"
+                onClick={() => selectPreset(p.sec)}
+                className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  active
+                    ? 'bg-[#5dd62c] text-[#0f0f0f]'
+                    : 'border border-[#2b2b2b] bg-[#202020] text-[#bdbdbd] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
