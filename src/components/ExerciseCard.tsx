@@ -1,5 +1,15 @@
-﻿import React from 'react';
-import { Check, Dumbbell, Flame, Clock, Sparkles, Minus, Plus, Trash2 } from 'lucide-react';
+﻿import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Dumbbell,
+  Flame,
+  Clock,
+  Sparkles,
+  Minus,
+  Plus,
+  Trash2,
+  StickyNote,
+} from 'lucide-react';
 import type { ExerciseItem } from '../types/workout';
 import { formatSeconds } from '../utils/feedback';
 
@@ -10,6 +20,7 @@ interface ExerciseCardProps {
   onChangeWeight: (exerciseId: string, weight: number) => void;
   onChangeCardioMetrics: (exerciseId: string, incline: number, speed: number) => void;
   onChangeRest: (exerciseId: string, rest: number) => void;
+  onChangeNote: (exerciseId: string, note: string) => void;
   onStartTimer: (seconds: number) => void;
   onDelete: (exerciseId: string) => void;
 }
@@ -21,12 +32,36 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   onChangeWeight,
   onChangeCardioMetrics,
   onChangeRest,
+  onChangeNote,
   onStartTimer,
   onDelete,
 }) => {
   const weight = exercise.weightKg ?? 0;
   const incline = exercise.inclinePercent ?? 0;
   const speed = exercise.speedKmh ?? 0;
+
+  const hasSavedNote = Boolean(exercise.note && exercise.note.trim().length > 0);
+  const [noteOpen, setNoteOpen] = useState<boolean>(hasSavedNote);
+  const [noteDraft, setNoteDraft] = useState<string>(exercise.note ?? '');
+
+  useEffect(() => {
+    setNoteDraft(exercise.note ?? '');
+  }, [exercise.note]);
+
+  const commitNote = (value: string) => {
+    const cleaned = value.trim();
+    onChangeNote(exercise.id, cleaned);
+  };
+
+  const handleToggleNotePanel = () => {
+    if (noteOpen) {
+      commitNote(noteDraft);
+      setNoteOpen(false);
+    } else {
+      setNoteDraft(exercise.note ?? '');
+      setNoteOpen(true);
+    }
+  };
 
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border border-[#2f2f2f] bg-[#202020] p-4 shadow-lg transition hover:border-[#5dd62c]/50">
@@ -84,18 +119,68 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#f8f8f8] leading-snug">
             {exercise.name}
           </h3>
-          {exercise.note && <p className="text-xs text-[#b5b5b5]">{exercise.note}</p>}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onDelete(exercise.id)}
-          className="shrink-0 rounded-lg p-1.5 text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8] transition"
-          aria-label="Elimina esercizio"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={handleToggleNotePanel}
+            className={`rounded-lg p-1.5 transition ${
+              noteOpen || hasSavedNote
+                ? 'border border-[#5dd62c]/50 bg-[#337418]/35 text-[#5dd62c]'
+                : 'text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8]'
+            }`}
+            aria-label={noteOpen ? 'Chiudi note esercizio' : 'Apri o modifica note esercizio'}
+            title={hasSavedNote ? 'Visualizza o modifica nota' : 'Aggiungi nota'}
+          >
+            <StickyNote className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDelete(exercise.id)}
+            className="rounded-lg p-1.5 text-[#8a8a8a] hover:bg-[#0f0f0f] hover:text-[#f8f8f8] transition"
+            aria-label="Elimina esercizio"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
+
+      {noteOpen && (
+        <div className="mt-3 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5dd62c]">
+              Note esercizio
+            </span>
+            {noteDraft.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteDraft('');
+                  onChangeNote(exercise.id, '');
+                }}
+                className="text-[11px] font-semibold text-[#9c9c9c] hover:text-rose-400 transition"
+              >
+                Svuota
+              </button>
+            )}
+          </div>
+
+          <textarea
+            rows={2}
+            value={noteDraft}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setNoteDraft(nextVal);
+              onChangeNote(exercise.id, nextVal);
+            }}
+            onBlur={(e) => commitNote(e.target.value)}
+            placeholder="Scrivi un appunto (es. sedile a 4, fermo 1s in basso...)"
+            className="w-full resize-none rounded-lg border border-[#2d2d2d] bg-[#202020] px-2.5 py-1.5 text-xs text-[#f8f8f8] placeholder:text-[#6e6e6e] focus:border-[#5dd62c] focus:outline-none"
+          />
+        </div>
+      )}
 
       {exercise.kind === 'strength' && (
         <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#2f2f2f] bg-[#0f0f0f] px-3 py-2.5">

@@ -276,6 +276,29 @@ export function App() {
     }));
   };
 
+  const handleChangeNote = (exerciseId: string, note: string) => {
+    if (!activeDay) return;
+    updateCurrentPlan((current) => ({
+      ...current,
+      days: current.days.map((day) => {
+        if (day.id !== activeDay.id) return day;
+        return {
+          ...day,
+          exercises: day.exercises.map((ex) => {
+            if (ex.id !== exerciseId) return ex;
+            const next = { ...ex };
+            if (note.trim().length > 0) {
+              next.note = note;
+            } else {
+              delete next.note;
+            }
+            return next;
+          }),
+        };
+      }),
+    }));
+  };
+
   const handleDelete = (exerciseId: string) => {
     if (!activeDay) return;
     updateCurrentPlan((current) => ({
@@ -607,6 +630,7 @@ export function App() {
                   onChangeWeight={handleChangeWeight}
                   onChangeCardioMetrics={handleChangeCardioMetrics}
                   onChangeRest={handleChangeRest}
+                  onChangeNote={handleChangeNote}
                   onStartTimer={triggerRest}
                   onDelete={handleDelete}
                 />
