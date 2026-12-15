@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   RotateCcw,
@@ -10,13 +10,16 @@ import {
   Trash2,
   ZoomIn,
   ZoomOut,
+  Timer,
 } from 'lucide-react';
 import type { ExerciseKind, WorkoutPlan } from './types/workout';
 import { ExerciseCard } from './components/ExerciseCard';
-import { TimerBar } from './components/TimerBar';
+import { BottomNav, type AppSection } from './components/BottomNav';
+import { TimerSection } from './components/TimerSection';
 import { InstallGuideModal } from './components/InstallGuideModal';
 import { ImportAiModal } from './components/ImportAiModal';
 import { fileToCompressedSheetDataUrl } from './utils/imageSheet';
+import { formatSeconds, playTimerDoneSound } from './utils/feedback';
 
 const PLANS_STORAGE_KEY = 'palestra_plans_v1';
 const ACTIVE_PLAN_STORAGE_KEY = 'palestra_active_plan_v1';
@@ -56,6 +59,14 @@ function isRunningStandalone(): boolean {
   );
 }
 
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function loadInitialPlans(): WorkoutPlan[] {
   try {
     const savedPlans = localStorage.getItem(PLANS_STORAGE_KEY);
@@ -69,6 +80,12 @@ function loadInitialPlans(): WorkoutPlan[] {
   return [];
 }
 
+const SpotifyBadgeIcon: React.FC = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+    <path d="M12 1.5C6.21 1.5 1.5 6.21 1.5 12S6.21 22.5 12 22.5 22.5 17.79 22.5 12 17.79 1.5 12 1.5zm4.82 15.14a.66.66 0 0 1-.91.22c-2.49-1.52-5.63-1.86-9.33-1.02a.66.66 0 1 1-.29-1.29c4.05-.92 7.52-.53 10.31 1.18.31.19.41.6.22.91zm1.29-2.86a.82.82 0 0 1-1.13.27c-2.85-1.75-7.2-2.26-10.57-1.24a.82.82 0 1 1-.48-1.57c3.85-1.17 8.64-.6 11.91 1.41.39.24.51.75.27 1.13zm.11-2.98C14.8 8.77 9.15 8.58 5.88 9.57a.99.99 0 1 1-.57-1.89c3.75-1.14 9.99-.92 13.93 1.42a.99.99 0 0 1-1.02 1.7z" />
+  </svg>
+);
+
 export function App() {
   const [plans, setPlans] = useState<WorkoutPlan[]>(loadInitialPlans);
   const [activePlanIndex, setActivePlanIndex] = useState<number>(() => {
@@ -80,6 +97,7 @@ export function App() {
     }
   });
 
+  const [activeSection, setActiveSection] = useState<AppSection>('workout');
   const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(isRunningStandalone);
 
   const hasPlans = plans.length > 0;
@@ -87,8 +105,20 @@ export function App() {
   const plan = hasPlans ? plans[safePlanIndex] : null;
 
   const [activeDayId, setActiveDayId] = useState<string>(plan?.days[0]?.id ?? '');
-  const [timerPreset, setTimerPreset] = useState<number | null>(null);
-  const [timerTrigger, setTimerTrigger] = useState<number>(0);
+
+  // Stato Timer centralizzato (funziona tra tab e stand-by)
+  const [lastPresetSec, setLastPresetSec] = useState<number>(60);
+  const [remaining, setRemaining] = useState<number>(60);
+  const [running, setRunning] = useState<boolean>(false);
+  const [soundOn, setSoundOn] = useState<boolean>(true);
+
+  const endTimeRef = useRef<number | null>(null);
+  const remainingRef = useRef<number>(60);
+  const soundOnRef = useRef<boolean>(true);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+
+  remainingRef.current = remaining;
+  soundOnRef.current = soundOn;
 
   const [showSheetModal, setShowSheetModal] = useState<boolean>(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -106,6 +136,84 @@ export function App() {
   const [newReps, setNewReps] = useState('12');
   const [newRest, setNewRest] = useState(60);
   const [newDuration, setNewDuration] = useState(600);
+
+  const releaseWakeLock = async () => {
+    if (wakeLockRef.current) {
+      try {
+        await wakeLockRef.current.release();
+      } catch {
+        // Ignora errori di rilascio
+      }
+      wakeLockRef.current = null;
+    }
+  };
+
+  const requestWakeLock = async () => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    if (document.visibilityState !== 'visible') return;
+    try {
+      if (!wakeLockRef.current) {
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+      }
+    } catch {
+      // Alcuni stati non concedono wake lock
+    }
+  };
+
+  const syncTimerFromClock = () => {
+    if (!running || endTimeRef.current === null) return;
+    const diffSec = Math.ceil((endTimeRef.current - Date.now()) / 1000);
+    if (diffSec <= 0) {
+      endTimeRef.current = null;
+      setRemaining(0);
+      setRunning(false);
+      void releaseWakeLock();
+      if (soundOnRef.current) playTimerDoneSound();
+    } else {
+      setRemaining(diffSec);
+    }
+  };
+
+  useEffect(() => {
+    if (!running) {
+      endTimeRef.current = null;
+      void releaseWakeLock();
+      return;
+    }
+
+    if (endTimeRef.current === null) {
+      endTimeRef.current = Date.now() + remainingRef.current * 1000;
+    }
+
+    void requestWakeLock();
+    syncTimerFromClock();
+
+    const id = window.setInterval(() => {
+      syncTimerFromClock();
+    }, 250);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncTimerFromClock();
+        void requestWakeLock();
+      }
+    };
+
+    window.addEventListener('focus', syncTimerFromClock);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', syncTimerFromClock);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [running]);
+
+  useEffect(() => {
+    return () => {
+      void releaseWakeLock();
+    };
+  }, []);
 
   useEffect(() => {
     const syncStandalone = () => setIsStandaloneApp(isRunningStandalone());
@@ -142,6 +250,55 @@ export function App() {
     }
   }, [plan, activeDayId]);
 
+  const startTimerWithSeconds = (sec: number) => {
+    const safeSec = Math.max(1, sec);
+    setLastPresetSec(safeSec);
+    setRemaining(safeSec);
+    endTimeRef.current = Date.now() + safeSec * 1000;
+    setRunning(true);
+  };
+
+  const handleToggleTimerRun = () => {
+    if (running) {
+      syncTimerFromClock();
+      setRunning(false);
+    } else {
+      const startSec = remaining > 0 ? remaining : lastPresetSec;
+      setRemaining(startSec);
+      endTimeRef.current = Date.now() + startSec * 1000;
+      setRunning(true);
+    }
+  };
+
+  const handleResetTimer = () => {
+    setRunning(false);
+    endTimeRef.current = null;
+    setRemaining(lastPresetSec);
+  };
+
+  const handleAdjustTimerSeconds = (delta: number) => {
+    const next = Math.max(0, remaining + delta);
+    setRemaining(next);
+    if (running) {
+      if (next <= 0) {
+        endTimeRef.current = null;
+        setRunning(false);
+      } else {
+        endTimeRef.current = Date.now() + next * 1000;
+      }
+    }
+  };
+
+  const handleSelectTimerPreset = (sec: number) => {
+    setLastPresetSec(sec);
+    setRemaining(sec);
+    if (running) {
+      endTimeRef.current = Date.now() + sec * 1000;
+    } else {
+      endTimeRef.current = null;
+    }
+  };
+
   const resetViewerTransform = () => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -169,6 +326,7 @@ export function App() {
     setPlans(nextPlans);
     setActivePlanIndex(nextIndex);
     setActiveDayId(imported.days[0]?.id ?? '');
+    setActiveSection('workout');
   };
 
   const handleDeletePlan = () => {
@@ -178,11 +336,6 @@ export function App() {
     setPlans(filtered);
     setActivePlanIndex(nextIndex);
     setActiveDayId(filtered[nextIndex]?.days[0]?.id ?? '');
-  };
-
-  const triggerRest = (sec: number) => {
-    setTimerPreset(sec);
-    setTimerTrigger((k) => k + 1);
   };
 
   const handleToggleSet = (exerciseId: string, setIndex: number) => {
@@ -207,7 +360,7 @@ export function App() {
       }),
     }));
 
-    if (restToStart) triggerRest(restToStart);
+    if (restToStart) startTimerWithSeconds(restToStart);
   };
 
   const handleToggleDone = (exerciseId: string) => {
@@ -313,27 +466,69 @@ export function App() {
 
   const handleResetSession = () => {
     if (!activeDay) return;
-    updateCurrentPlan((current) => ({
-      ...current,
-      days: current.days.map((day) => {
-        if (day.id !== activeDay.id) return day;
-        return {
-          ...day,
-          exercises: day.exercises.map((ex) => ({
-            ...ex,
-            lastWeightKg: ex.weightKg && ex.weightKg > 0 ? ex.weightKg : ex.lastWeightKg,
-            lastInclinePercent:
-              ex.inclinePercent && ex.inclinePercent > 0
-                ? ex.inclinePercent
-                : ex.lastInclinePercent,
-            lastSpeedKmh:
-              ex.speedKmh && ex.speedKmh > 0 ? ex.speedKmh : ex.lastSpeedKmh,
-            completedSets: ex.completedSets.map(() => false),
-            completed: false,
-          })),
-        };
-      }),
-    }));
+    const today = getTodayIsoDate();
+    const hadActivity = activeDay.exercises.some(
+      (ex) =>
+        ex.completed ||
+        ex.completedSets.some(Boolean) ||
+        (ex.weightKg ?? 0) > 0 ||
+        (ex.speedKmh ?? 0) > 0
+    );
+
+    updateCurrentPlan((current) => {
+      const existingDates = current.workoutDates ?? [];
+      const nextDates =
+        hadActivity && !existingDates.includes(today)
+          ? [...existingDates, today].sort()
+          : existingDates;
+
+      return {
+        ...current,
+        workoutDates: nextDates,
+        days: current.days.map((day) => {
+          if (day.id !== activeDay.id) return day;
+          return {
+            ...day,
+            exercises: day.exercises.map((ex) => {
+              const hasMetrics =
+                (ex.weightKg ?? 0) > 0 ||
+                (ex.inclinePercent ?? 0) > 0 ||
+                (ex.speedKmh ?? 0) > 0;
+              const prevHistory = ex.history ?? [];
+              const filteredHistory = prevHistory.filter((h) => h.date !== today);
+              const nextHistory = hasMetrics
+                ? [
+                    ...filteredHistory,
+                    {
+                      date: today,
+                      weightKg: ex.weightKg && ex.weightKg > 0 ? ex.weightKg : undefined,
+                      inclinePercent:
+                        ex.inclinePercent && ex.inclinePercent > 0
+                          ? ex.inclinePercent
+                          : undefined,
+                      speedKmh: ex.speedKmh && ex.speedKmh > 0 ? ex.speedKmh : undefined,
+                    },
+                  ]
+                : prevHistory;
+
+              return {
+                ...ex,
+                lastWeightKg: ex.weightKg && ex.weightKg > 0 ? ex.weightKg : ex.lastWeightKg,
+                lastInclinePercent:
+                  ex.inclinePercent && ex.inclinePercent > 0
+                    ? ex.inclinePercent
+                    : ex.lastInclinePercent,
+                lastSpeedKmh:
+                  ex.speedKmh && ex.speedKmh > 0 ? ex.speedKmh : ex.lastSpeedKmh,
+                history: nextHistory,
+                completedSets: ex.completedSets.map(() => false),
+                completed: false,
+              };
+            }),
+          };
+        }),
+      };
+    });
   };
 
   const handleAddExercise = (e: React.FormEvent) => {
@@ -381,8 +576,6 @@ export function App() {
         ...current,
         sheetImage: compressedDataUrl,
       }));
-      resetViewerTransform();
-      setShowSheetModal(true);
     } catch {
       setSheetError("Impossibile caricare l'immagine della scheda.");
     }
@@ -435,11 +628,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0f0f0f] text-[#f8f8f8] pb-36">
-      <header className="sticky top-0 z-30 border-b border-[#262626] bg-[#0f0f0f]/95 backdrop-blur-md">
+    <div className="min-h-screen overflow-x-hidden bg-[#0f0f0f] text-[#f8f8f8] pb-28">
+      <header className="sticky top-0 z-30 border-b border-[#222222] bg-[#0f0f0f]/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#5dd62c] text-[#0f0f0f] font-black shadow-sm shadow-[#5dd62c]/20">
               <Dumbbell className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -448,8 +641,8 @@ export function App() {
                   <h1 className="truncate text-base sm:text-lg font-extrabold tracking-tight text-[#f8f8f8]">
                     {plan.title} · <span className="text-[#5dd62c]">{plan.goal}</span>
                   </h1>
-                  <p className="truncate text-[11px] text-[#9e9e9e]">
-                    {plan.instructor} · {plan.date} · Recupero 60&quot; / 120&quot;
+                  <p className="truncate text-[11px] text-[#969696]">
+                    {plan.instructor} · {plan.date}
                   </p>
                 </>
               ) : (
@@ -457,7 +650,7 @@ export function App() {
                   <h1 className="truncate text-base sm:text-lg font-extrabold tracking-tight text-[#f8f8f8]">
                     Palestra <span className="text-[#5dd62c]">Tracker</span>
                   </h1>
-                  <p className="truncate text-[11px] text-[#9e9e9e]">
+                  <p className="truncate text-[11px] text-[#969696]">
                     Nessuna scheda caricata
                   </p>
                 </>
@@ -466,6 +659,29 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {running && activeSection !== 'timer' && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('timer')}
+                className="flex items-center gap-1 rounded-xl border border-[#5dd62c]/50 bg-[#5dd62c]/15 px-2.5 py-2 font-mono text-xs font-extrabold text-[#5dd62c] animate-pulse"
+                title="Apri timer attivo"
+              >
+                <Timer className="h-3.5 w-3.5" />
+                <span>{formatSeconds(remaining)}</span>
+              </button>
+            )}
+
+            <a
+              href="https://open.spotify.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-xl border border-[#1db954]/40 bg-[#1db954]/15 px-2.5 py-2 text-xs font-bold text-[#1ed760] hover:bg-[#1db954]/25 transition"
+              title="Apri Spotify"
+            >
+              <SpotifyBadgeIcon />
+              <span className="hidden sm:inline">Spotify</span>
+            </a>
+
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
@@ -473,35 +689,14 @@ export function App() {
               title="Importa scheda tramite AI"
             >
               <Sparkles className="h-4 w-4 text-[#5dd62c]" />
-              <span className="hidden sm:inline">Importa da AI</span>
+              <span className="hidden sm:inline">Importa</span>
             </button>
-
-            {currentSheetImage && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetViewerTransform();
-                  setShowSheetModal(true);
-                }}
-                className="rounded-xl border border-[#337418] bg-[#337418]/25 px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
-              >
-                Foto
-              </button>
-            )}
-
-            {plan && (
-              <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition">
-                <ImageIcon className="h-4 w-4 text-[#5dd62c]" />
-                <span className="hidden md:inline">Scheda</span>
-                <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
-              </label>
-            )}
 
             {!isStandaloneApp && (
               <button
                 type="button"
                 onClick={() => setShowInstallModal(true)}
-                className="flex items-center gap-1 rounded-xl border border-[#2f2f2f] bg-[#202020] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
+                className="flex items-center gap-1 rounded-xl border border-[#2f2f2f] bg-[#1a1a1a] px-2.5 py-2 text-xs font-bold text-[#f8f8f8] hover:border-[#5dd62c] transition"
                 title="Installa su telefono"
               >
                 <Smartphone className="h-4 w-4 text-[#5dd62c]" />
@@ -552,7 +747,7 @@ export function App() {
           </div>
         )}
 
-        {plan && plan.days.length > 0 && activeDay && (
+        {activeSection === 'workout' && plan && plan.days.length > 0 && activeDay && (
           <div className="mx-auto max-w-4xl px-3.5 sm:px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
             {plan.days.map((day) => {
               const active = day.id === activeDay.id;
@@ -564,7 +759,7 @@ export function App() {
                   className={`shrink-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition ${
                     active
                       ? 'bg-[#5dd62c] text-[#0f0f0f] shadow-md shadow-[#5dd62c]/20'
-                      : 'border border-[#2b2b2b] bg-[#202020] text-[#cfcfcf] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
+                      : 'border border-[#2b2b2b] bg-[#1a1a1a] text-[#cfcfcf] hover:border-[#5dd62c]/50 hover:text-[#f8f8f8]'
                   }`}
                 >
                   {day.label}
@@ -576,156 +771,235 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-4xl px-3.5 sm:px-4 pt-4 space-y-4">
-        {!plan || !activeDay ? (
-          <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-[#2d2d2d] bg-[#202020] px-6 py-12 text-center space-y-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#337418] bg-[#0f0f0f] text-[#5dd62c]">
-              <Sparkles className="h-7 w-7" />
+        {activeSection === 'timer' && (
+          <TimerSection
+            remaining={remaining}
+            running={running}
+            soundOn={soundOn}
+            onToggleRun={handleToggleTimerRun}
+            onReset={handleResetTimer}
+            onAdjustSeconds={handleAdjustTimerSeconds}
+            onSelectPreset={handleSelectTimerPreset}
+            onToggleSound={() => setSoundOn((s) => !s)}
+          />
+        )}
+
+        {activeSection === 'history' && (
+          <div className="space-y-4">
+            <div className="rounded-3xl border border-[#2b2b2b] bg-[#191919] p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#f8f8f8]">La mia scheda</h2>
+                  <p className="text-xs text-[#9c9c9c]">
+                    Foto originale della scheda sempre a portata di mano
+                  </p>
+                </div>
+
+                {plan && (
+                  <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#5dd62c] px-3 py-2 text-xs font-extrabold text-[#0f0f0f] hover:brightness-105 transition">
+                    <ImageIcon className="h-4 w-4" />
+                    <span>{currentSheetImage ? 'Cambia foto' : 'Carica foto'}</span>
+                    <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
+                  </label>
+                )}
+              </div>
+
+              {currentSheetImage ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetViewerTransform();
+                    setShowSheetModal(true);
+                  }}
+                  className="group relative block w-full overflow-hidden rounded-2xl border border-[#2f2f2f] bg-[#0f0f0f]"
+                >
+                  <img
+                    src={currentSheetImage}
+                    alt="Scheda palestra"
+                    className="max-h-72 w-full object-cover object-top transition duration-200 group-hover:scale-[1.01]"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 text-left">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#5dd62c] px-2.5 py-1 text-xs font-extrabold text-[#0f0f0f]">
+                      <ZoomIn className="h-3.5 w-3.5" /> Tocca per ingrandire
+                    </span>
+                  </div>
+                </button>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[#303030] bg-[#111111] px-4 py-8 text-center">
+                  <p className="text-xs text-[#8e8e8e]">
+                    {plan
+                      ? 'Nessuna foto allegata a questa scheda. Caricala dal tasto qui sopra.'
+                      : 'Importa prima una scheda per allegare la foto.'}
+                  </p>
+                </div>
+              )}
             </div>
-            <div className="space-y-1.5 max-w-sm">
-              <h2 className="text-lg font-extrabold text-[#f8f8f8]">
-                Carica la tua prima scheda per iniziare
-              </h2>
-              <p className="text-xs sm:text-sm text-[#a8a8a8]">
-                Carica la foto o il PDF della scheda per importarla in automatico oppure incolla il JSON.
+
+            <div className="rounded-3xl border border-[#2b2b2b] bg-[#191919] p-5 text-center space-y-1.5">
+              <h3 className="text-sm font-extrabold text-[#f8f8f8]">
+                Calendario Presenze &amp; Grafici Carichi
+              </h3>
+              <p className="text-xs text-[#9c9c9c]">
+                In arrivo nelle prossime due sotto-consegne: i tuoi allenamenti registrati con &ldquo;Nuova Sessione&rdquo; sono già pronti per essere mostrati qui.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowImportModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#5dd62c] px-5 py-3 text-sm font-extrabold text-[#0f0f0f] hover:brightness-105 active:scale-[0.99] transition shadow-md shadow-[#5dd62c]/20"
-            >
-              <Sparkles className="h-4 w-4 stroke-[2.5]" />
-              <span>Carica la tua prima scheda</span>
-            </button>
           </div>
-        ) : (
+        )}
+
+        {activeSection === 'workout' && (
           <>
-            <div className="flex items-start sm:items-center justify-between gap-2.5">
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base sm:text-lg font-bold text-[#f8f8f8] leading-snug break-words">
-                  {activeDay.label}
-                </h2>
-                {activeDay.subtitle && (
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5dd62c] leading-snug mt-0.5">
-                    {activeDay.subtitle}
+            {!plan || !activeDay ? (
+              <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-[#2d2d2d] bg-[#191919] px-6 py-12 text-center space-y-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#337418] bg-[#0f0f0f] text-[#5dd62c]">
+                  <Sparkles className="h-7 w-7" />
+                </div>
+                <div className="space-y-1.5 max-w-sm">
+                  <h2 className="text-lg font-extrabold text-[#f8f8f8]">
+                    Carica la tua prima scheda per iniziare
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#a8a8a8]">
+                    Carica la foto o il PDF della scheda per importarla in automatico oppure incolla il JSON.
                   </p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleResetSession}
-                className="shrink-0 flex items-center gap-1.5 rounded-xl border border-[#2e2e2e] bg-[#202020] px-3 py-2 text-xs font-semibold text-[#d4d4d4] hover:border-[#5dd62c]/60 hover:text-[#f8f8f8] transition"
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-[#5dd62c]" />
-                <span>Nuova Sessione</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {activeDay.exercises.map((ex) => (
-                <ExerciseCard
-                  key={ex.id}
-                  exercise={ex}
-                  onToggleSet={handleToggleSet}
-                  onToggleDone={handleToggleDone}
-                  onChangeWeight={handleChangeWeight}
-                  onChangeCardioMetrics={handleChangeCardioMetrics}
-                  onChangeRest={handleChangeRest}
-                  onChangeNote={handleChangeNote}
-                  onStartTimer={triggerRest}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
-
-            <form
-              onSubmit={handleAddExercise}
-              className="mt-6 rounded-2xl border border-[#2d2d2d] bg-[#202020] p-4 space-y-3"
-            >
-              <span className="block text-xs font-bold uppercase tracking-wider text-[#dcdcdc]">
-                Aggiungi esercizio a {activeDay.label}
-              </span>
-
-              <input
-                type="text"
-                list="exercise-suggestions"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nome esercizio (es. Chest press, Tapis roulant...)"
-                className="w-full rounded-xl border border-[#323232] bg-[#0f0f0f] px-3.5 py-2.5 text-sm text-[#f8f8f8] placeholder:text-[#767676] focus:border-[#5dd62c] focus:outline-none"
-              />
-              <datalist id="exercise-suggestions">
-                {EXERCISE_SUGGESTIONS.map((item) => (
-                  <option key={item} value={item} />
-                ))}
-              </datalist>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <select
-                  value={newKind}
-                  onChange={(e) => setNewKind(e.target.value as ExerciseKind)}
-                  className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#5dd62c] px-5 py-3 text-sm font-extrabold text-[#0f0f0f] hover:brightness-105 active:scale-[0.99] transition shadow-md shadow-[#5dd62c]/20"
                 >
-                  <option value="strength">Forza (kg)</option>
-                  <option value="timed_hold">Tenuta (sec)</option>
-                  <option value="cardio">Cardio (sec / % / km/h)</option>
-                  <option value="mobility">Mobilità</option>
-                </select>
+                  <Sparkles className="h-4 w-4 stroke-[2.5]" />
+                  <span>Carica la tua prima scheda</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base sm:text-lg font-bold text-[#f8f8f8] leading-snug break-words">
+                      {activeDay.label}
+                    </h2>
+                    {activeDay.subtitle && (
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#5dd62c] leading-snug mt-0.5">
+                        {activeDay.subtitle}
+                      </p>
+                    )}
+                  </div>
 
-                {(newKind === 'strength' || newKind === 'timed_hold') && (
-                  <input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={newSets}
-                    onChange={(e) => setNewSets(Math.max(1, parseInt(e.target.value, 10) || 3))}
-                    placeholder="Serie"
-                    className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
-                  />
-                )}
+                  <button
+                    type="button"
+                    onClick={handleResetSession}
+                    className="shrink-0 flex items-center gap-1.5 rounded-xl border border-[#2e2e2e] bg-[#191919] px-3 py-2 text-xs font-semibold text-[#d4d4d4] hover:border-[#5dd62c]/60 hover:text-[#f8f8f8] transition"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-[#5dd62c]" />
+                    <span>Nuova Sessione</span>
+                  </button>
+                </div>
 
-                {newKind === 'strength' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {activeDay.exercises.map((ex) => (
+                    <ExerciseCard
+                      key={ex.id}
+                      exercise={ex}
+                      onToggleSet={handleToggleSet}
+                      onToggleDone={handleToggleDone}
+                      onChangeWeight={handleChangeWeight}
+                      onChangeCardioMetrics={handleChangeCardioMetrics}
+                      onChangeRest={handleChangeRest}
+                      onChangeNote={handleChangeNote}
+                      onStartTimer={startTimerWithSeconds}
+                      onDelete={handleDelete}
+                    />
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={handleAddExercise}
+                  className="mt-6 rounded-3xl border border-[#2d2d2d] bg-[#191919] p-4 space-y-3"
+                >
+                  <span className="block text-xs font-bold uppercase tracking-wider text-[#dcdcdc]">
+                    Aggiungi esercizio a {activeDay.label}
+                  </span>
+
                   <input
                     type="text"
-                    value={newReps}
-                    onChange={(e) => setNewReps(e.target.value)}
-                    placeholder="Rip (es. 10 o max)"
-                    className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                    list="exercise-suggestions"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="Nome esercizio (es. Chest press, Tapis roulant...)"
+                    className="w-full rounded-xl border border-[#323232] bg-[#0f0f0f] px-3.5 py-2.5 text-sm text-[#f8f8f8] placeholder:text-[#767676] focus:border-[#5dd62c] focus:outline-none"
                   />
-                )}
+                  <datalist id="exercise-suggestions">
+                    {EXERCISE_SUGGESTIONS.map((item) => (
+                      <option key={item} value={item} />
+                    ))}
+                  </datalist>
 
-                {(newKind === 'cardio' || newKind === 'timed_hold') && (
-                  <input
-                    type="number"
-                    min={5}
-                    step={5}
-                    value={newDuration}
-                    onChange={(e) => setNewDuration(Math.max(5, parseInt(e.target.value, 10) || 60))}
-                    placeholder="Secondi"
-                    className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
-                  />
-                )}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <select
+                      value={newKind}
+                      onChange={(e) => setNewKind(e.target.value as ExerciseKind)}
+                      className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                    >
+                      <option value="strength">Forza (kg)</option>
+                      <option value="timed_hold">Tenuta (sec)</option>
+                      <option value="cardio">Cardio (sec / % / km/h)</option>
+                      <option value="mobility">Mobilità</option>
+                    </select>
 
-                <select
-                  value={newRest}
-                  onChange={(e) => setNewRest(parseInt(e.target.value, 10))}
-                  className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
-                >
-                  <option value={60}>Recupero 60&quot;</option>
-                  <option value={120}>Recupero 120&quot;</option>
-                  <option value={90}>Recupero 90&quot;</option>
-                </select>
-              </div>
+                    {(newKind === 'strength' || newKind === 'timed_hold') && (
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={newSets}
+                        onChange={(e) => setNewSets(Math.max(1, parseInt(e.target.value, 10) || 3))}
+                        placeholder="Serie"
+                        className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                      />
+                    )}
 
-              <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#5dd62c] py-2.5 text-sm font-extrabold text-[#0f0f0f] hover:brightness-105 active:scale-[0.99] transition"
-              >
-                <Plus className="h-4 w-4 stroke-[2.5]" />
-                <span>Aggiungi Esercizio</span>
-              </button>
-            </form>
+                    {newKind === 'strength' && (
+                      <input
+                        type="text"
+                        value={newReps}
+                        onChange={(e) => setNewReps(e.target.value)}
+                        placeholder="Rip (es. 10 o max)"
+                        className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                      />
+                    )}
+
+                    {(newKind === 'cardio' || newKind === 'timed_hold') && (
+                      <input
+                        type="number"
+                        min={5}
+                        step={5}
+                        value={newDuration}
+                        onChange={(e) => setNewDuration(Math.max(5, parseInt(e.target.value, 10) || 60))}
+                        placeholder="Secondi"
+                        className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                      />
+                    )}
+
+                    <select
+                      value={newRest}
+                      onChange={(e) => setNewRest(parseInt(e.target.value, 10))}
+                      className="rounded-xl border border-[#323232] bg-[#0f0f0f] px-3 py-2 text-xs font-semibold text-[#f8f8f8] focus:border-[#5dd62c] focus:outline-none"
+                    >
+                      <option value={60}>Recupero 60&quot;</option>
+                      <option value={120}>Recupero 120&quot;</option>
+                      <option value={90}>Recupero 90&quot;</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#5dd62c] py-2.5 text-sm font-extrabold text-[#0f0f0f] hover:brightness-105 active:scale-[0.99] transition"
+                  >
+                    <Plus className="h-4 w-4 stroke-[2.5]" />
+                    <span>Aggiungi Esercizio</span>
+                  </button>
+                </form>
+              </>
+            )}
           </>
         )}
       </main>
@@ -806,10 +1080,6 @@ export function App() {
                 className="max-h-[72vh] w-auto max-w-full rounded-lg object-contain transition-transform duration-75"
               />
             </div>
-
-            <p className="text-[11px] text-[#9e9e9e]">
-              Usa la rotellina o i pulsanti <strong className="text-[#f8f8f8]">- / 1x / +</strong> per zoomare, e trascina quando è ingrandita.
-            </p>
           </div>
         </div>
       )}
@@ -822,7 +1092,12 @@ export function App() {
 
       <InstallGuideModal open={showInstallModal} onClose={() => setShowInstallModal(false)} />
 
-      <TimerBar presetSeconds={timerPreset} triggerKey={timerTrigger} />
+      <BottomNav
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        timerRunning={running}
+        timerRemaining={remaining}
+      />
     </div>
   );
 }

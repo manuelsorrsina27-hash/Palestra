@@ -1,5 +1,12 @@
 ﻿export type ExerciseKind = 'strength' | 'timed_hold' | 'cardio' | 'mobility';
 
+export interface ExerciseHistoryEntry {
+  date: string;
+  weightKg?: number;
+  inclinePercent?: number;
+  speedKmh?: number;
+}
+
 export interface ExerciseItem {
   id: string;
   name: string;
@@ -7,16 +14,17 @@ export interface ExerciseItem {
   sets?: number;
   reps?: string;
   durationSeconds?: number;
+  inclinePercent?: number;
+  speedKmh?: number;
   restSeconds: number;
+  note?: string;
   weightKg?: number;
   lastWeightKg?: number;
-  inclinePercent?: number;
   lastInclinePercent?: number;
-  speedKmh?: number;
   lastSpeedKmh?: number;
+  history?: ExerciseHistoryEntry[];
   completedSets: boolean[];
   completed?: boolean;
-  note?: string;
 }
 
 export interface WorkoutDay {
@@ -32,5 +40,6 @@ export interface WorkoutPlan {
   instructor: string;
   date: string;
   sheetImage?: string;
+  workoutDates?: string[];
   days: WorkoutDay[];
 }
