@@ -9,6 +9,7 @@ import {
   Plus,
   Trash2,
   StickyNote,
+  Eye,
 } from 'lucide-react';
 import type { ExerciseItem } from '../types/workout';
 import { formatSeconds } from '../utils/feedback';
@@ -21,6 +22,7 @@ interface ExerciseCardProps {
   onChangeCardioMetrics: (exerciseId: string, incline: number, speed: number) => void;
   onChangeRest: (exerciseId: string, rest: number) => void;
   onChangeNote: (exerciseId: string, note: string) => void;
+  onOpenVisual: (exercise: ExerciseItem) => void;
   onStartTimer: (seconds: number) => void;
   onDelete: (exerciseId: string) => void;
 }
@@ -33,6 +35,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   onChangeCardioMetrics,
   onChangeRest,
   onChangeNote,
+  onOpenVisual,
   onStartTimer,
   onDelete,
 }) => {
@@ -49,8 +52,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   }, [exercise.note]);
 
   const commitNote = (value: string) => {
-    const cleaned = value.trim();
-    onChangeNote(exercise.id, cleaned);
+    onChangeNote(exercise.id, value.trim());
   };
 
   const handleToggleNotePanel = () => {
@@ -122,6 +124,16 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onOpenVisual(exercise)}
+            className="rounded-lg border border-[#337418]/60 bg-[#337418]/20 p-1.5 text-[#5dd62c] hover:bg-[#337418]/40 transition"
+            aria-label="Visualizza esecuzione esercizio"
+            title="Guida visiva esecuzione"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+
           <button
             type="button"
             onClick={handleToggleNotePanel}
