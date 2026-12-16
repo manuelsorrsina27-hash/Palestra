@@ -15,7 +15,6 @@ import {
 import type { ExerciseItem, ExerciseKind, WorkoutPlan } from './types/workout';
 import { ExerciseCard } from './components/ExerciseCard';
 import { ExerciseVisualModal } from './components/ExerciseVisualModal';
-import { ExerciseVisualModal } from './components/ExerciseVisualModal';
 import { BottomNav, type AppSection } from './components/BottomNav';
 import { TimerSection } from './components/TimerSection';
 import { InstallGuideModal } from './components/InstallGuideModal';
@@ -131,7 +130,6 @@ export function App() {
 
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
   const [showImportModal, setShowImportModal] = useState<boolean>(false);
-  const [visualExercise, setVisualExercise] = useState<ExerciseItem | null>(null);
   const [visualExercise, setVisualExercise] = useState<ExerciseItem | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -910,7 +908,6 @@ export function App() {
                       onChangeRest={handleChangeRest}
                       onChangeNote={handleChangeNote}
                       onOpenVisual={setVisualExercise}
-                      onOpenVisual={setVisualExercise}
                       onStartTimer={startTimerWithSeconds}
                       onDelete={handleDelete}
                     />
@@ -1100,8 +1097,6 @@ export function App() {
 
       <ExerciseVisualModal exercise={visualExercise} onClose={() => setVisualExercise(null)} />
 
-      <ExerciseVisualModal exercise={visualExercise} onClose={() => setVisualExercise(null)} />
-
       <BottomNav
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -1113,5 +1108,6 @@ export function App() {
 }
 
 export default App;
+
 
 
